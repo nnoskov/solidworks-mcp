@@ -80,10 +80,36 @@ cd solidworks-mcp
 ### 2. Install Dependencies
 
 ```bash
-pip install -r requirements.txt
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### 3. Configure Claude
+> Requires Python 3.10+. `mcp` is pinned below 2.0 because `solidworks_mcp/server.py` uses the MCP 1.x low-level `Server` API.
+
+### 3. Configure Your MCP Client
+
+Copy `.mcp.json.example` to `.mcp.json` in the project root and replace the placeholder paths:
+
+```json
+{
+  "mcpServers": {
+    "solidworks": {
+      "type": "stdio",
+      "command": "D:\\path\\to\\solidworks-mcp\\.venv\\Scripts\\python.exe",
+      "args": ["D:\\path\\to\\solidworks-mcp\\solidworks_mcp_server.py"],
+      "tools": ["*"],
+      "env": {
+        "PYTHONUNBUFFERED": "1",
+        "PYTHONIOENCODING": "utf-8"
+      }
+    }
+  }
+}
+```
+
+`.mcp.json` is git-ignored because it contains machine-specific paths. VS Code picks up the workspace `.mcp.json` automatically — run **MCP: List Servers** → `solidworks` → **Start**.
+
+**Claude**
 
 **Claude Code** (`C:\Users\YOUR_NAME\.claude\.mcp.json`):
 
@@ -114,7 +140,7 @@ pip install -r requirements.txt
 ### 4. Launch
 
 1. Open **SolidWorks** first
-2. Restart **Claude Desktop** or **Claude Code**
+2. Start the MCP server in **VS Code**, or restart **Claude Desktop** / **Claude Code**
 3. Start designing! 🎉
 
 ---
@@ -150,12 +176,14 @@ solidworks-mcp/
 │   │   └── review.py               # Self-review & evaluation
 │   └── utils/                       # Utility modules
 │       ├── units.py                # Unit conversion system
-│       └── sw_finder.py            # Auto-detect SolidWorks
+│       ├── sw_finder.py            # Auto-detect SolidWorks
+│       └── com.py                  # COM property/method access helpers
 ├── scripts/                         # VBA helper scripts
 │   └── *.vbs                       # VBScript examples
 ├── requirements.txt
 ├── .gitignore
 ├── .env.example
+├── .mcp.json.example                # MCP client config template
 └── DEVELOPMENT_ROADMAP.md
 ```
 
@@ -185,12 +213,12 @@ Edit `solidworks_mcp/config.json`:
 
 ### Environment Variables (`.env`)
 
-Copy `.env.example` to `.env` and configure:
+Copy `.env.example` to `.env` in the project root and configure. These values override `solidworks_mcp/config.json`; real process environment variables take precedence over `.env`.
 
 | Variable | Description |
 |----------|-------------|
-| `SOLIDWORKS_EXE_PATH` | Override auto-detected SW path |
-| `DEFAULT_UNIT` | Default unit (mm, inch, etc.) |
+| `SOLIDWORKS_EXE_PATH` | Full path to `SLDWORKS.exe` (overrides auto-detection) |
+| `DEFAULT_UNIT` | Default unit (mm, cm, m, inch, ft) |
 | `LOG_LEVEL` | Logging level (DEBUG, INFO, WARNING, ERROR) |
 
 ---
