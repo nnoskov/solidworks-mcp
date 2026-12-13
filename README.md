@@ -115,6 +115,15 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
+Optionally install the server as a package — this also creates the
+`solidworks-mcp` console command (version is read from
+`solidworks_mcp.__version__`):
+
+```bash
+.venv\Scripts\python.exe -m pip install .
+solidworks-mcp
+```
+
 > Requires Python 3.10+. `mcp` is pinned below 2.0 because `solidworks_mcp/server.py` uses the MCP 1.x low-level `Server` API.
 
 ### 3. Configure Your MCP Client
@@ -188,6 +197,7 @@ solidworks-mcp/
 ├── scripts/                         # VBA helper scripts
 │   └── *.vbs                       # VBScript examples
 ├── requirements.txt
+├── pyproject.toml                   # Package metadata (version from __init__.py)
 ├── .gitignore
 ├── .env.example
 ├── .mcp.json.example                # MCP client config template
