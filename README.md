@@ -7,6 +7,31 @@
 [![SolidWorks 2023-2025](https://img.shields.io/badge/SolidWorks-2023--2025-red.svg)](https://www.solidworks.com/)
 [![MCP](https://img.shields.io/badge/MCP-Compatible-green.svg)](https://modelcontextprotocol.io/)
 
+## 📑 Table of Contents
+
+- [What is This?](#-what-is-this)
+- [Features](#-features)
+- [Available Tools (61 total)](#-available-tools-61-total)
+- [Requirements](#-requirements)
+- [Quick Start](#-quick-start)
+  - [1. Clone the Repository](#1-clone-the-repository)
+  - [2. Install Dependencies](#2-install-dependencies)
+  - [3. Configure Your MCP Client](#3-configure-your-mcp-client)
+  - [4. Launch](#4-launch)
+- [Project Structure](#-project-structure)
+- [Configuration](#-configuration)
+  - [Environment Variables (`.env`)](#environment-variables-env)
+- [Using the Server from Another Project](#-using-the-server-from-another-project)
+  - [Option A — Per-project `.mcp.json`](#option-a--per-project-mcpjson)
+  - [Option B — User-level configuration](#option-b--user-level-configuration)
+  - [Overriding settings per project](#overriding-settings-per-project)
+  - [Things to keep in mind](#things-to-keep-in-mind)
+- [SolidWorks 2025 Compatibility](#-solidworks-2025-compatibility)
+  - [Known SW COM Limitations](#known-sw-com-limitations)
+- [Contributing](#-contributing)
+- [License](#-license)
+- [Authors](#-authors)
+
 ---
 
 ## 🎯 What is This?
@@ -37,7 +62,7 @@
 
 ---
 
-## 🛠️ Available Tools (61 total)
+## 🛠 Available Tools (61 total)
 
 | Category | Tools |
 |----------|-------|
@@ -191,7 +216,7 @@ solidworks-mcp/
 
 ---
 
-## ⚙️ Configuration
+## ⚙ Configuration
 
 Edit `solidworks_mcp/config.json`:
 
