@@ -163,7 +163,7 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name="draw_line",
-            description="Draw a line in the active sketch.",
+            description="Draw a line in the active sketch. Set construction=true to draw a centerline (needed as the axis for revolve).",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -171,6 +171,8 @@ async def list_tools() -> list[Tool]:
                     "y1": {"type": "number", "default": 0, "description": "Start Y"},
                     "x2": {"type": "number", "default": 100, "description": "End X"},
                     "y2": {"type": "number", "default": 0, "description": "End Y"},
+                    "construction": {"type": "boolean", "default": False,
+                                     "description": "Draw as centerline (construction geometry)"},
                     "unit": {"type": "string", "description": "Unit (mm, inch, m)"}
                 },
                 "required": []
@@ -923,7 +925,8 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                 arguments.get("y1", 0),
                 arguments.get("x2", 100),
                 arguments.get("y2", 0),
-                arguments.get("unit")
+                arguments.get("unit"),
+                arguments.get("construction", False)
             )
         
         elif name == "draw_circle":

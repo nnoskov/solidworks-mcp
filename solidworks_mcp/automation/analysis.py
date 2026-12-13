@@ -60,8 +60,10 @@ class AnalysisOperations:
 
             # Try newer API first
             try:
-                mass_props = doc.Extension.CreateMassProperty()
-                if mass_props:
+                mass_props = doc.Extension.CreateMassProperty
+                if callable(mass_props):
+                    mass_props = mass_props()
+                if mass_props is not None:
                     method_used = "CreateMassProperty"
             except:
                 pass
@@ -89,16 +91,22 @@ class AnalysisOperations:
 
             try:
                 volume_m3 = mass_props.Volume
+                if callable(volume_m3):
+                    volume_m3 = volume_m3()
             except:
                 pass
 
             try:
                 surface_area_m2 = mass_props.SurfaceArea
+                if callable(surface_area_m2):
+                    surface_area_m2 = surface_area_m2()
             except:
                 pass
 
             try:
                 mass_kg = mass_props.Mass
+                if callable(mass_kg):
+                    mass_kg = mass_kg()
             except:
                 pass
 
@@ -108,12 +116,13 @@ class AnalysisOperations:
                     mass_props.CenterOfMassY,
                     mass_props.CenterOfMassZ,
                 ]
+                com = [v() if callable(v) else v for v in com]
             except:
                 pass
 
             # Convert to display units
             volume_display = volume_m3 * 1e9  # m³ → mm³
-            area_display = self._units.from_meters(self._units.from_meters(surface_area_m2, "m"))
+            area_display = surface_area_m2 * 1e6  # m² → mm²
             mass_display_g = mass_kg * 1000  # kg → g
             com_display = [self._units.from_meters(v, unit) for v in com]
 

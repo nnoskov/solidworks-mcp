@@ -292,47 +292,38 @@ class FeatureAdvancedOperations:
             feat = None
             method_used = ""
 
-            # Method 1: FeatureRevolve2 (most common)
+            # FeatureRevolve2 parameter list per sldworks.tlb (20 args):
+            # SingleDir, IsSolid, IsThin, IsCut, ReverseDir,
+            # BothDirectionUpToSameEntity, Dir1Type, Dir2Type, Dir1Angle,
+            # Dir2Angle, OffsetReverse1, OffsetReverse2, OffsetDistance1,
+            # OffsetDistance2, ThinType, ThinThickness1, ThinThickness2,
+            # Merge, UseFeatScope, UseAutoSelect
             try:
                 feat = doc.FeatureManager.FeatureRevolve2(
-                    True,       # Single direction
-                    False,      # Flip
-                    False,      # Dir
-                    end_cond,   # End condition
-                    0,          # T2
-                    angle_rad,  # Angle
-                    0,          # D2
-                    False,      # Draft out
-                    False,      # Draft out 2
-                    0,          # Draft angle
-                    0,          # Draft angle 2
-                    False,      # Offset reverse
-                    False,      # Offset reverse 2
-                    False,      # Translate surface
-                    False,      # Translate surface 2
-                    True,       # Merge
-                    True,       # UseFeatScope
-                    True        # UseAutoSelect
+                    True,       # SingleDir
+                    True,       # IsSolid
+                    False,      # IsThin
+                    False,      # IsCut
+                    False,      # ReverseDir
+                    False,      # BothDirectionUpToSameEntity
+                    end_cond,   # Dir1Type (0=Blind, 6=MidPlane)
+                    0,          # Dir2Type
+                    angle_rad,  # Dir1Angle
+                    0.0,        # Dir2Angle
+                    False, False,       # OffsetReverse1, OffsetReverse2
+                    0.0, 0.0,           # OffsetDistance1, OffsetDistance2
+                    0,                  # ThinType
+                    0.0, 0.0,           # ThinThickness1, ThinThickness2
+                    True, True, True    # Merge, UseFeatScope, UseAutoSelect
                 )
                 if feat:
                     method_used = "FeatureRevolve2"
             except Exception as e:
                 logger.debug(f"FeatureRevolve2 failed: {e}")
 
-            # Method 2: FeatureRevolve (older simpler API)
-            if feat is None:
-                try:
-                    feat = doc.FeatureManager.FeatureRevolve(
-                        angle_rad, end_cond == 6, False, False
-                    )
-                    if feat:
-                        method_used = "FeatureRevolve"
-                except Exception as e:
-                    logger.debug(f"FeatureRevolve failed: {e}")
-
             if feat is None:
                 return self._result(False,
-                    "Revolve failed. Ensure sketch has a centerline and a closed profile.",
+                    "Revolve failed. Ensure the sketch has a centerline and a closed profile.",
                     SwErrors.swFeatureError)
 
             return self._result(True,

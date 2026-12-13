@@ -167,7 +167,8 @@ class SketchOperations:
             return self._result(False, f"Error: {e}", SwErrors.swSketchError)
     
     def draw_line(self, x1: float = 0, y1: float = 0, 
-                  x2: float = 100, y2: float = 0, unit: str = None) -> Dict:
+                  x2: float = 100, y2: float = 0, unit: str = None,
+                  construction: bool = False) -> Dict:
         """
         Draw a line in the active sketch
         
@@ -175,6 +176,7 @@ class SketchOperations:
             x1, y1: Start point coordinates
             x2, y2: End point coordinates
             unit: Unit for coordinates (uses default if None)
+            construction: Draw as centerline (construction geometry)
         
         Returns:
             Result dictionary
@@ -190,8 +192,11 @@ class SketchOperations:
             x2_m = self._units.to_meters(x2, unit)
             y2_m = self._units.to_meters(y2, unit)
             
-            # Draw line
-            line = doc.SketchManager.CreateLine(x1_m, y1_m, 0, x2_m, y2_m, 0)
+            # Draw line (centerline when construction geometry is requested)
+            if construction:
+                line = doc.SketchManager.CreateCenterLine(x1_m, y1_m, 0, x2_m, y2_m, 0)
+            else:
+                line = doc.SketchManager.CreateLine(x1_m, y1_m, 0, x2_m, y2_m, 0)
             
             if line is None:
                 return self._result(False, "Failed - ensure sketch is active",
@@ -202,9 +207,11 @@ class SketchOperations:
             length_display = self._units.from_meters(length_m, unit)
             unit_str = unit or self._units.default_unit.value
             
-            return self._result(True, f"Line: {length_display:.2f}{unit_str}",
+            label = "Centerline" if construction else "Line"
+            return self._result(True, f"{label}: {length_display:.2f}{unit_str}",
                               SwErrors.swSuccess,
-                              {"length": length_display, "unit": unit_str})
+                             {"length": length_display, "unit": unit_str,
+                              "construction": construction})
             
         except Exception as e:
             logger.error(f"Draw line error: {e}\n{traceback.format_exc()}")

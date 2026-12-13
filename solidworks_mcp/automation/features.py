@@ -331,9 +331,15 @@ class FeatureOperations:
                     {"diagnostics": sketch_info})
             
             # Determine end condition
+            # swEndCondThroughAllBoth is only reliable when both directions are
+            # driven explicitly, so belt-and-braces: through all on each side.
+            sd = True
+            t2 = 0
             if through_all:
                 if both_directions:
-                    end_cond = 2  # swEndCondThroughAllBoth
+                    sd = False
+                    end_cond = 1  # swEndCondThroughAll (direction 1)
+                    t2 = 1        # swEndCondThroughAll (direction 2)
                 else:
                     end_cond = 1  # swEndCondThroughAll
                 cut_depth = 0
@@ -351,11 +357,11 @@ class FeatureOperations:
             # Verified working parameter signature from SolidWorks API testing
             try:
                 feat = doc.FeatureManager.FeatureCut3(
-                    True,           # Sd - single direction
+                    sd,             # Sd - single direction
                     False,          # Flip
                     False,          # Dir
                     end_cond,       # T1 - end condition
-                    0,              # T2 - end condition 2
+                    t2,             # T2 - end condition 2
                     cut_depth,      # D1 - depth
                     0,              # D2 - depth 2
                     False, False,   # Dchk1, Dchk2 - draft on/off
@@ -378,11 +384,11 @@ class FeatureOperations:
             if feat is None:
                 try:
                     feat = doc.FeatureManager.FeatureCut4(
-                        True,           # Sd
+                        sd,             # Sd
                         False,          # Flip
                         False,          # Dir
                         end_cond,       # T1
-                        0,              # T2
+                        t2,             # T2
                         cut_depth,      # D1
                         0,              # D2
                         False, False,   # Dchk1, Dchk2

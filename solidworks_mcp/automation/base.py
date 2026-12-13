@@ -135,11 +135,7 @@ class SolidWorksAutomation:
                 if self._sw_app is not None:
                     self._sw_app.Visible = True
                     
-                    # Get version (property or method)
-                    try:
-                        version = self._sw_app.RevisionNumber
-                    except:
-                        version = self._sw_app.RevisionNumber()
+                    version = com_get(self._sw_app, "RevisionNumber", "unknown")
                     
                     logger.info(f"Connected via method {i+1}: {version}")
                     self._connected = True
@@ -163,10 +159,7 @@ class SolidWorksAutomation:
             
             # Step 1: Try connecting to running instance
             if self._try_connect_com():
-                try:
-                    version = self._sw_app.RevisionNumber
-                except:
-                    version = self._sw_app.RevisionNumber()
+                version = com_get(self._sw_app, "RevisionNumber", "unknown")
                 
                 return self._result(True, f"Connected to SolidWorks {version}",
                                   SwErrors.swSuccess,
