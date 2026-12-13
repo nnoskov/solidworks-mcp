@@ -109,6 +109,8 @@ Copy `.mcp.json.example` to `.mcp.json` in the project root and replace the plac
 
 `.mcp.json` is git-ignored because it contains machine-specific paths. VS Code picks up the workspace `.mcp.json` automatically — run **MCP: List Servers** → `solidworks` → **Start**.
 
+> Working in a different project? See [Using the Server from Another Project](#-using-the-server-from-another-project) for multi-server setups and user-level configuration.
+
 **Claude**
 
 **Claude Code** (`C:\Users\YOUR_NAME\.claude\.mcp.json`):
@@ -220,6 +222,70 @@ Copy `.env.example` to `.env` in the project root and configure. These values ov
 | `SOLIDWORKS_EXE_PATH` | Full path to `SLDWORKS.exe` (overrides auto-detection) |
 | `DEFAULT_UNIT` | Default unit (mm, cm, m, inch, ft) |
 | `LOG_LEVEL` | Logging level (DEBUG, INFO, WARNING, ERROR) |
+
+---
+
+## 🔗 Using the Server from Another Project
+
+The server is self-contained: it adds its own directory to `sys.path` and resolves `config.json`, `.env`, and the log file relative to the package. The working directory of the MCP client does not matter, so a project can reference this repository by absolute path.
+
+### Option A — Per-project `.mcp.json`
+
+Create `.mcp.json` in the root of the project you are working on. List every MCP server you need as a separate entry:
+
+```json
+{
+  "mcpServers": {
+    "solidworks": {
+      "type": "stdio",
+      "command": "D:\\path\\to\\solidworks-mcp\\.venv\\Scripts\\python.exe",
+      "args": ["D:\\path\\to\\solidworks-mcp\\solidworks_mcp_server.py"],
+      "env": {
+        "PYTHONUNBUFFERED": "1",
+        "PYTHONIOENCODING": "utf-8"
+      }
+    },
+    "some-other-server": {
+      "type": "stdio",
+      "command": "D:\\path\\to\\other-server\\.venv\\Scripts\\python.exe",
+      "args": ["D:\\path\\to\\other-server\\main.py"]
+    }
+  }
+}
+```
+
+VS Code picks up the workspace `.mcp.json` automatically — run **MCP: List Servers** → `solidworks` → **Start**.
+
+Keep `.mcp.json` out of version control in projects that contain machine-specific paths:
+
+```gitignore
+.mcp.json
+```
+
+### Option B — User-level configuration
+
+To make the server available in every workspace without copying files, run **MCP: Open User Configuration** and add the same `mcpServers` block there. Project-level `.mcp.json` entries take precedence over user-level ones with the same name.
+
+### Overriding settings per project
+
+`env` in the client configuration has higher priority than the server's own `.env`, so a project can point the server at a different SolidWorks build or unit system without touching this repository:
+
+```json
+{
+  "env": {
+    "SOLIDWORKS_EXE_PATH": "D:\\SW2024\\SLDWORKS.exe",
+    "DEFAULT_UNIT": "inch",
+    "LOG_LEVEL": "DEBUG"
+  }
+}
+```
+
+### Things to keep in mind
+
+- **One instance at a time.** Endpoints connect to the same running SolidWorks COM session, so avoid starting the `solidworks` server from two configs at once (for example user-level *and* project-level) — concurrent calls will fight over the same documents.
+- **Restart after updating.** The server process holds the code in memory; after `git pull` in this repository, restart it via **MCP: List Servers** in every workspace that uses it.
+- **Single SolidWorks instance.** A server always attaches to the active SolidWorks application, so running a separate instance per project is not supported.
+- **Claude Code:** `claude mcp add --scope user solidworks -- "D:\path\to\solidworks-mcp\.venv\Scripts\python.exe" "D:\path\to\solidworks-mcp\solidworks_mcp_server.py"` registers the server for all projects; `--scope project` writes it to the project's `.mcp.json` instead.
 
 ---
 
