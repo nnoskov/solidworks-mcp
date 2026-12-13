@@ -14,6 +14,7 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..utils import com_get
 
 logger = logging.getLogger(__name__)
 
@@ -273,32 +274,64 @@ class AnalysisOperations:
 
             unit_str = unit or self._units.default_unit.value
 
-            # Try to get bounding box
-            bbox = None
-            try:
-                bbox = doc.Extension.GetBoundingBox2(0, False, 0, 0)
-            except:
-                try:
-                    bbox = doc.GetBoundingBox(0, False)
-                except:
-                    pass
+            xmin = ymin = zmin = float("inf")
+            xmax = ymax = zmax = float("-inf")
+            found = False
 
-            if bbox is None:
-                # Fallback: use mass properties center + estimate
+            def include(px, py, pz):
+                nonlocal xmin, ymin, zmin, xmax, ymax, zmax, found
+                found = True
+                xmin, xmax = min(xmin, px), max(xmax, px)
+                ymin, ymax = min(ymin, py), max(ymax, py)
+                zmin, zmax = min(zmin, pz), max(zmax, pz)
+
+            def include_body(body):
+                # GetExtremePoint is exact; GetBodyBox caches stale values
+                for direction in ((1, 0, 0), (-1, 0, 0), (0, 1, 0),
+                                  (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+                    try:
+                        ok, px, py, pz = body.GetExtremePoint(*direction, None, None, None)
+                        if ok:
+                            include(px, py, pz)
+                        else:
+                            raise ValueError("no extreme point")
+                    except Exception:
+                        box = com_get(body, "GetBodyBox", None)
+                        if box and len(box) == 6:
+                            include(box[0], box[1], box[2])
+                            include(box[3], box[4], box[5])
+                        return
+
+            for body_type in (0, 1):  # solid, then surface
+                try:
+                    bodies = doc.GetBodies2(body_type, True)
+                except Exception:
+                    bodies = None
+                for body in (bodies or []):
+                    include_body(body)
+
+            # Assemblies: fall back to component bodies
+            if not found:
+                try:
+                    comps = doc.GetComponents(False)
+                except Exception:
+                    comps = None
+                for comp in (comps or []):
+                    try:
+                        bodies = comp.GetBodies2(0, True)
+                    except Exception:
+                        bodies = None
+                    for body in (bodies or []):
+                        include_body(body)
+
+            if not found:
                 return self._result(False,
-                    "Could not compute bounding box. Use get_mass_properties instead.",
+                    "Could not compute bounding box: no solid or surface bodies in the doc.",
                     SwErrors.swUnknownError)
 
-            # Extract dimensions
-            try:
-                x_min, y_min, z_min = bbox[0], bbox[1], bbox[2]
-                x_max, y_max, z_max = bbox[3], bbox[4], bbox[5]
-            except:
-                x_min = y_min = z_min = x_max = y_max = z_max = 0
-
-            width_m = x_max - x_min
-            height_m = y_max - y_min
-            depth_m = z_max - z_min
+            width_m = xmax - xmin
+            height_m = ymax - ymin
+            depth_m = zmax - zmin
 
             width_display = self._units.from_meters(width_m, unit)
             height_display = self._units.from_meters(height_m, unit)

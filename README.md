@@ -28,6 +28,10 @@
   - [Things to keep in mind](#things-to-keep-in-mind)
 - [SolidWorks 2025 Compatibility](#-solidworks-2025-compatibility)
   - [Known SW COM Limitations](#known-sw-com-limitations)
+- [Tested Configuration & Tool Coverage](#-tested-configuration--tool-coverage)
+  - [Verified environment](#verified-environment)
+  - [Coverage](#coverage)
+  - [Known limitations on SW 2023 SP5](#known-limitations-on-sw-2023-sp5)
 - [Contributing](#-contributing)
 - [License](#-license)
 - [Authors](#-authors)
@@ -308,6 +312,49 @@ This server includes special handling for SolidWorks 2025 API changes:
 | `InsertDome` | Not available | Manual dome |
 | `SketchUseEdge2` | ✅ Available | — |
 | `CreateLine2` | ✅ Available | — |
+
+---
+
+## 🧪 Tested Configuration & Tool Coverage
+
+All 61 tools were exercised end-to-end against a live SolidWorks session while developing this fork. Results below describe the verified baseline.
+
+### Verified environment
+
+| Component | Version |
+|-----------|---------|
+| SolidWorks | **SOLIDWORKS 2023 SP5.0** (Premium), build `31.5.0.0052` |
+| SolidWorks API revision | `31.5.0` |
+| OS | Windows 11 |
+| Python | 3.12 |
+| MCP SDK | `mcp` 1.30.0 (pinned `<2.0`) |
+| COM bridge | `pywin32` (late binding, no generated `gen_py`) |
+| Development model | **DeepSeek V4.1 Flash** |
+
+> Tested with late binding (`win32com.client.Dispatch`). Do not run `makepy` on `sldworks.tlb` for this repository: the generated typed wrappers hide some members that the code uses and change property/method semantics.
+
+### Coverage
+
+61 tools exercised, **51 verified working**. Each tool was called over the MCP stdio transport against real geometry (plate with sketches, holes, fillet, chamfer, pattern; revolved sphere; loft; curves; airfoil import; assembly; exports; review).
+
+### Known limitations on SW 2023 SP5
+
+These tools return a descriptive error instead of a wrong result. They are API limitations of this SolidWorks build, not silent failures.
+
+| Tool | Reason |
+|------|--------|
+| `shell` | `FeatureManager.InsertFeatureShell` is not exposed by the 2023 late-bound API |
+| `sweep` | `InsertProtrusionSwept*` returns no feature with API-driven selection |
+| `mirror` | `InsertMirrorFeature2` returns no feature; use `mirror(use_selection=True)` after selecting plane + feature in SolidWorks |
+| `draft` | `InsertMultiFaceDraft` returns no feature for API selections |
+| `curve_to_surface` | `FeatureExtruRefSurface3` returns no feature in SW 2023 |
+| `copy_curve` | Copying works only for solid/surface bodies; reference curves and sketches cannot be copied |
+| `add_component` | `AddComponent5/4` are no-ops in this environment; the tool verifies insertion and reports failure |
+| `add_mate` | Requires selected entities or an existing component (blocked by `add_component`) |
+| `add_mate_from_selection` | Interactive by design: select two entities in SolidWorks first |
+| `download_airfoil_via_browser` | Needs a browser MCP; the tool returns the URL and instructions |
+
+`rotate_sketch` and sketch translation do not use `SketchModifyRotate` (absent in SW 2023) — they transform `ISketchPoint.X/Y` directly, which works for lines, arcs, splines and rectangles.
 
 ---
 

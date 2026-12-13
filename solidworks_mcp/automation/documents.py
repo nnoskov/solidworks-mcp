@@ -277,15 +277,39 @@ class DocumentOperations:
                                   {"path": filepath, "method": method_used})
             else:
                 # Save in place
-                result = doc.Save3(0, 0, 0)
-                
-                if result != 0:
-                    return self._result(False, f"Save failed (code {result})",
-                                      SwErrors.swFileSaveError)
-                
                 path = self._get_doc_path(doc)
-                return self._result(True, f"Saved: {path}",
-                                  SwErrors.swSuccess, {"path": path})
+                saved = False
+                method_used = ""
+
+                try:
+                    # Save2 returns an error code: 0 = success
+                    if doc.Save2(True) == 0:
+                        saved = True
+                        method_used = "Save2"
+                except Exception as e:
+                    logger.debug(f"Save2 failed: {e}")
+
+                if not saved:
+                    try:
+                        errors = win32com.client.VARIANT(
+                            pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
+                        warnings = win32com.client.VARIANT(
+                            pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
+                        code = doc.Save3(0, errors, warnings)
+                        if code == 0 and errors.value == 0:
+                            saved = True
+                            method_used = "Save3"
+                    except Exception as e:
+                        logger.debug(f"Save3 failed: {e}")
+
+                if not saved:
+                    return self._result(False,
+                        "Save failed. Provide a filepath to save a new document.",
+                        SwErrors.swFileSaveError)
+
+                return self._result(True, f"Saved: {path} [{method_used}]",
+                                  SwErrors.swSuccess,
+                                  {"path": path, "method": method_used})
             
         except Exception as e:
             logger.error(f"Save error: {e}\n{traceback.format_exc()}")

@@ -15,6 +15,7 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors, SwEndConditions, SwPlanes
+from ..utils import com_get
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +112,7 @@ class FeatureAdvancedOperations:
                     selected = doc.Extension.SelectByID2(
                         name, "SKETCH", 0, 0, 0,
                         i > 0,  # Add to selection after first
-                        i,      # Mark
+                        1,      # Mark 1 = loft profiles
                         empty_callout, 0
                     )
                     if selected:
@@ -135,7 +136,7 @@ class FeatureAdvancedOperations:
                         gs = doc.Extension.SelectByID2(
                             name, "SKETCH", 0, 0, 0,
                             True,  # Add to existing selection
-                            len(profile_names) + j,  # Mark distinct from profiles
+                            2,     # Mark 2 = guide curves
                             empty_callout, 0
                         )
                         if gs:
@@ -160,80 +161,39 @@ class FeatureAdvancedOperations:
             start_cond = constraint_map.get(start_constraint.lower(), 0)
             end_cond = constraint_map.get(end_constraint.lower(), 0)
 
-            # Method 1: InsertProtrusionBlend2 with 18 params (SW 2020+)
-            # Signature: (useStart, useEnd, startMag, endMag, thin, thick1, thick2,
-            #             merge, featScope, autoSelect, ...8 more...)
-            # VBScript confirmed: 18 params accepted without error
+            # InsertProtrusionBlend2 with 18 arguments; the verified working
+            # call for SW 2023 uses Merge/UseFeatScope/UseAutoSelect flags in
+            # positions 14-17.
             try:
                 loft_feat = doc.FeatureManager.InsertProtrusionBlend2(
-                    False,      # useStartConstraint
-                    False,      # useEndConstraint
-                    1.0,        # startTangentMagnitude
-                    1.0,        # endTangentMagnitude
-                    False,      # thinFeature
-                    0.001,      # thinThickness1
-                    0.001,      # thinThickness2
-                    merge,      # merge
-                    False,      # useFeatScope
-                    False,      # useAutoSelect
-                    False,      # 10: closed
-                    False,      # 11: keepTangency
-                    False,      # 12: mergeResult
-                    False,      # 13
-                    False,      # 14
-                    False,      # 15
-                    False,      # 16
-                    False       # 17
-                )
+                    False,  # Closed
+                    False,  # KeepTangency
+                    False,  # ForceNonRational
+                    0.0,    # TessToleranceFactor
+                    0,      # StartMatchingType
+                    0,      # EndMatchingType
+                    False,  # IsThinBody
+                    0.0,    # Thickness1
+                    0.0,    # Thickness2
+                    0,      # ThinType
+                    False,  # Merge
+                    False,  # UseFeatScope
+                    False,  # UseAutoSelect
+                    True,   # keep-profiles/merge flag (required by SW 2023)
+                    False,  # reserved
+                    False,  # reserved
+                    False,  # reserved
+                    False)  # reserved
                 if loft_feat:
-                    method_used = "InsertProtrusionBlend2_18p"
+                    method_used = "InsertProtrusionBlend2"
             except Exception as e:
-                logger.debug(f"InsertProtrusionBlend2 (18p) failed: {e}")
-
-            # Method 2: InsertProtrusionBlend with 17 params (older compatible)
-            # VBScript confirmed: 17 params accepted without error
-            if loft_feat is None:
-                try:
-                    loft_feat = doc.FeatureManager.InsertProtrusionBlend(
-                        False,      # useStartConstraint
-                        False,      # useEndConstraint
-                        1.0,        # startTangentMagnitude
-                        1.0,        # endTangentMagnitude
-                        False,      # thinFeature
-                        0.001,      # thinThickness1
-                        0.001,      # thinThickness2
-                        merge,      # merge
-                        False,      # useFeatScope
-                        False,      # useAutoSelect
-                        False,      # 10
-                        False,      # 11
-                        False,      # 12
-                        False,      # 13
-                        False,      # 14
-                        False,      # 15
-                        False       # 16
-                    )
-                    if loft_feat:
-                        method_used = "InsertProtrusionBlend_17p"
-                except Exception as e:
-                    logger.debug(f"InsertProtrusionBlend (17p) failed: {e}")
-
-            # Method 3: InsertProtrusionBlend2 with 10 params (legacy)
-            if loft_feat is None:
-                try:
-                    loft_feat = doc.FeatureManager.InsertProtrusionBlend2(
-                        False, False, 1.0, 1.0, False, 0.001, 0.001,
-                        merge, False, False
-                    )
-                    if loft_feat:
-                        method_used = "InsertProtrusionBlend2_10p"
-                except Exception as e:
-                    logger.debug(f"InsertProtrusionBlend2 (10p) failed: {e}")
+                logger.debug(f"InsertProtrusionBlend2 failed: {e}")
 
             if loft_feat is None:
                 return self._result(False,
                     f"Loft failed. {selected_count} profiles selected: {profile_names}. "
-                    f"Ensure all profiles are closed and on different planes.",
+                    f"Ensure all profiles are closed, on parallel planes, and "
+                    f"selected in order.",
                     SwErrors.swFeatureError,
                     {"profiles": profile_names})
 
@@ -366,12 +326,27 @@ class FeatureAdvancedOperations:
 
             doc.ClearSelection2(True)
 
-            # Find profile sketch (last sketch)
+            # Find profile sketch (last sketch that is not the path)
             profile_name = self._find_last_sketch(doc)
             if not profile_name:
                 return self._result(False,
                     "No sketch found for profile",
                     SwErrors.swFeatureError)
+
+            if path_sketch_name and profile_name == path_sketch_name:
+                # The last sketch is the path: use the previous one as profile
+                sketches = []
+                feat = com_get(doc, "FirstFeature")
+                while feat is not None:
+                    if com_get(feat, "GetTypeName2", "") == "ProfileFeature":
+                        sketches.append(com_get(feat, "Name", ""))
+                    feat = com_get(feat, "GetNextFeature")
+                others = [n for n in sketches if n != path_sketch_name]
+                if not others:
+                    return self._result(False,
+                        "No profile sketch found besides the path sketch.",
+                        SwErrors.swFeatureError)
+                profile_name = others[-1]
 
             # Find path sketch
             if path_sketch_name is None:
@@ -435,7 +410,9 @@ class FeatureAdvancedOperations:
 
             if feat is None:
                 return self._result(False,
-                    f"Sweep failed. Profile: {profile_name}, Path: {path_sketch_name}",
+                    f"Sweep failed. Profile: {profile_name}, Path: {path_sketch_name}. "
+                    f"InsertProtrusionSwept returns no feature in SolidWorks 2023 with "
+                    f"this selection set; create the sweep manually.",
                     SwErrors.swFeatureError)
 
             return self._result(True,
@@ -490,28 +467,20 @@ class FeatureAdvancedOperations:
             feat = None
             method_used = ""
 
-            # Method 1: FeatureShell with face removal
+            # InsertFeatureShell(Thickness, Outward); any selected faces become
+            # the openings, otherwise the body is hollowed out completely.
             try:
-                feat = doc.FeatureManager.FeatureShell(thickness_m, False)
+                feat = doc.FeatureManager.InsertFeatureShell(thickness_m, False)
                 if feat:
-                    method_used = "FeatureShell"
+                    method_used = "InsertFeatureShell"
             except Exception as e:
-                logger.debug(f"FeatureShell failed: {e}")
-
-            # Method 2: Simple shell
-            if feat is None:
-                try:
-                    feat = doc.FeatureManager.InsertShell(thickness_m,
-                        0, 0, 0, 0, 0, 0, 0, 0)
-                    if feat:
-                        method_used = "InsertShell"
-                except Exception as e:
-                    logger.debug(f"InsertShell failed: {e}")
+                logger.debug(f"InsertFeatureShell failed: {e}")
 
             if feat is None:
                 return self._result(False,
                     f"Shell failed. Thickness: {thickness}{unit_str}. "
-                    f"Ensure body is a solid with appropriate wall thickness.",
+                    f"The shell API (InsertFeatureShell) is not available in the "
+                    f"SolidWorks 2023 late-bound API - create the shell manually.",
                     SwErrors.swFeatureError)
 
             return self._result(True,
@@ -564,77 +533,58 @@ class FeatureAdvancedOperations:
 
             if use_selection:
                 # User has already selected entities to mirror + plane
-                # The Mirror feature will use whatever is selected
                 pass
             else:
                 doc.ClearSelection2(True)
 
-                # Step 1: Select the mirror plane first
+                # Mirror plane is selected first with mark 1
                 plane_selected = doc.Extension.SelectByID2(
-                    plane_name, "PLANE", 0, 0, 0, False, 0, empty_callout, 0
+                    plane_name, "PLANE", 0, 0, 0, False, 1, empty_callout, 0
                 )
                 if not plane_selected:
                     return self._result(False,
                         f"Could not select mirror plane: {plane_name}",
                         SwErrors.swSelectionError)
 
-                # Step 2: Select the body or feature to mirror
+                # Features to mirror use mark 4
                 if feature_name:
-                    # Select specific feature
                     feat_sel = doc.Extension.SelectByID2(
                         feature_name, "BODYFEATURE", 0, 0, 0,
-                        True, 1, empty_callout, 0
+                        True, 4, empty_callout, 0
                     )
                     if not feat_sel:
                         logger.warning(f"Could not select feature: {feature_name}")
+                else:
+                    for body in (doc.GetBodies2(0, True) or []):
+                        try:
+                            body.Select2(True, 4)
+                        except Exception as e:
+                            logger.debug(f"Body select failed: {e}")
 
-            # Try mirror methods
             feat = None
+            method_used = ""
 
-            # Method 1: InsertMirrorFeature3 (SW 2020+)
             try:
-                feat = doc.FeatureManager.InsertMirrorFeature3(
-                    mirror_body,  # Mirror body
-                    False,        # Geometry pattern
-                    False,        # Pattern bodies only
-                    False,        # Merge
-                    False,        # Cut
-                    False         # Knit
+                feat = doc.FeatureManager.InsertMirrorFeature2(
+                    mirror_body and not feature_name,  # BMirrorBody
+                    False,  # BGeometryPattern
+                    False,  # BMerge
+                    False,  # BKnit
+                    0       # ScopeOptions
                 )
                 if feat:
-                    method_used = "InsertMirrorFeature3"
+                    method_used = "InsertMirrorFeature2"
             except Exception as e:
-                logger.debug(f"InsertMirrorFeature3 failed: {e}")
-
-            # Method 2: InsertMirrorFeature2 (SW 2015+)
-            if feat is None:
-                try:
-                    feat = doc.FeatureManager.InsertMirrorFeature2(
-                        mirror_body, False, False, False, False
-                    )
-                    if feat:
-                        method_used = "InsertMirrorFeature2"
-                except Exception as e:
-                    logger.debug(f"InsertMirrorFeature2 failed: {e}")
-
-            # Method 3: InsertMirrorFeature (older)
-            if feat is None:
-                try:
-                    feat = doc.FeatureManager.InsertMirrorFeature(
-                        False, False, False, False
-                    )
-                    if feat:
-                        method_used = "InsertMirrorFeature"
-                except Exception as e:
-                    logger.debug(f"InsertMirrorFeature failed: {e}")
+                logger.debug(f"InsertMirrorFeature2 failed: {e}")
 
             if feat is None:
                 target_desc = feature_name or "solid body"
                 return self._result(False,
                     f"Mirror failed across {plane_name}. "
                     f"Target: {target_desc}. "
-                    f"Tip: select the plane and body manually in SW, "
-                    f"then call mirror(use_selection=True).",
+                    f"InsertMirrorFeature2 returns no feature without an exact "
+                    f"selection (plane + feature); mirror manually in SW, then "
+                    f"call mirror(use_selection=True).",
                     SwErrors.swFeatureError,
                     {"plane": plane_name, "feature_name": feature_name})
 
@@ -686,31 +636,6 @@ class FeatureAdvancedOperations:
 
             empty_callout = win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
 
-            # Select feature to pattern
-            if feature_name:
-                doc.Extension.SelectByID2(feature_name, "BODYFEATURE", 0, 0, 0,
-                                         False, 0, empty_callout, 0)
-            else:
-                # Auto-select last feature
-                last_feat = None
-                try:
-                    feat = doc.FirstFeature
-                    while feat is not None:
-                        last_feat = feat
-                        try:
-                            feat = feat.GetNextFeature
-                        except:
-                            break
-                except:
-                    pass
-
-                if last_feat:
-                    try:
-                        doc.Extension.SelectByID2(last_feat.Name, "BODYFEATURE",
-                                                 0, 0, 0, False, 0, empty_callout, 0)
-                    except:
-                        pass
-
             # Determine direction vector
             dir_map = {
                 "x": (1.0, 0.0, 0.0),
@@ -720,47 +645,89 @@ class FeatureAdvancedOperations:
                 "-y": (0.0, -1.0, 0.0),
                 "-z": (0.0, 0.0, -1.0),
             }
-            dx, dy, dz = dir_map.get(direction.lower(), (1.0, 0.0, 0.0))
+            axis = dir_map.get(direction.lower(), (1.0, 0.0, 0.0))
 
-            # Scale direction by spacing
-            dx *= spacing_m
-            dy *= spacing_m
-            dz *= spacing_m
+            def unit_edge(edge):
+                try:
+                    v1 = com_get(edge, "GetStartVertex", None)
+                    v2 = com_get(edge, "GetEndVertex", None)
+                    p1 = com_get(v1, "GetPoint", None) if v1 is not None else None
+                    p2 = com_get(v2, "GetPoint", None) if v2 is not None else None
+                    if p1 and p2 and len(p1) >= 3 and len(p2) >= 3:
+                        d = [p2[i] - p1[i] for i in range(3)]
+                        n = math.sqrt(sum(c * c for c in d))
+                        if n > 1e-9:
+                            return [c / n for c in d]
+                except Exception:
+                    pass
+                return None
+
+            # Select a linear edge aligned with the requested axis (mark 1)
+            direction_ok = False
+            for body in (doc.GetBodies2(0, True) or []):
+                for edge in (com_get(body, "GetEdges", ()) or []):
+                    d = unit_edge(edge)
+                    if d and abs(sum(d[i] * axis[i] for i in range(3))) > 0.98:
+                        # Mark 1 = pattern direction reference
+                        if edge.Select2(False, 1):
+                            direction_ok = True
+                            break
+                if direction_ok:
+                    break
+
+            if not direction_ok:
+                return self._result(False,
+                    f"Linear pattern failed: no linear edge parallel to '{direction}' "
+                    f"was found to use as the pattern direction.",
+                    SwErrors.swSelectionError)
+
+            # Select the feature to pattern (mark 4)
+            pattern_feature = feature_name
+            if not pattern_feature:
+                last_feat = None
+                feat = com_get(doc, "FirstFeature")
+                while feat is not None:
+                    if com_get(feat, "GetTypeName2", "") in ("Extrusion", "CutExtrusion",
+                                                             "Revolution", "ICEFeature"):
+                        last_feat = com_get(feat, "Name", None)
+                    feat = com_get(feat, "GetNextFeature")
+                pattern_feature = last_feat
+
+            if not pattern_feature:
+                return self._result(False,
+                    "Linear pattern failed: no feature to pattern. "
+                    "Provide feature_name.",
+                    SwErrors.swInvalidInput)
+
+            doc.Extension.SelectByID2(pattern_feature, "BODYFEATURE", 0, 0, 0,
+                                      True, 4, empty_callout, 0)
 
             feat = None
             method_used = ""
 
-            # Try linear pattern methods
+            # FeatureLinearPattern4(Num1, Spacing1, Num2, Spacing2, FlipDir1,
+            #   FlipDir2, DName1, DName2, GeometryPattern, VaryInstance,
+            #   HasOffset1, HasOffset2, CtrlByNum1, CtrlByNum2, FromCentroid1,
+            #   FromCentroid2, RevOffset1, RevOffset2, Offset1, Offset2)
             try:
-                feat = doc.FeatureManager.FeatureLinearPattern3(
-                    count, spacing_m,
-                    False,  # Reverse direction
-                    False,  # Geometry pattern
-                    False,  # Pattern seed only
-                    False,  # Vary sketch
-                    0, 0,   # Direction 2
-                    "NULL",  # Pattern dimension
-                    False    # Dimension reverse
-                )
+                feat = doc.FeatureManager.FeatureLinearPattern4(
+                    count, spacing_m, 1, 0.0,
+                    False, False,
+                    "", "",
+                    False, False,
+                    False, False,
+                    True, True,
+                    False, False,
+                    False, False,
+                    0.0, 0.0)
                 if feat:
-                    method_used = "FeatureLinearPattern3"
+                    method_used = "FeatureLinearPattern4"
             except Exception as e:
-                logger.debug(f"FeatureLinearPattern3 failed: {e}")
-
-            if feat is None:
-                try:
-                    # Simpler API
-                    feat = doc.FeatureManager.FeatureLinearPattern2(
-                        count, spacing_m, False, False
-                    )
-                    if feat:
-                        method_used = "FeatureLinearPattern2"
-                except Exception as e:
-                    logger.debug(f"FeatureLinearPattern2 failed: {e}")
+                logger.debug(f"FeatureLinearPattern4 failed: {e}")
 
             if feat is None:
                 return self._result(False,
-                    f"Linear pattern failed. Select a feature first or provide feature_name.",
+                    f"Linear pattern failed for '{pattern_feature}' along {direction}.",
                     SwErrors.swFeatureError)
 
             return self._result(True,
@@ -801,42 +768,52 @@ class FeatureAdvancedOperations:
 
             plane_name = SwPlanes.get(neutral_plane)
 
-            doc.ClearSelection2(True)
-
-            # Select neutral plane
+            # Select neutral plane (mark 1) and the faces to draft (mark 2).
+            # When faces are supplied we build the selection from scratch;
+            # otherwise the caller's face selection is preserved.
             empty_callout = win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-            doc.Extension.SelectByID2(plane_name, "PLANE", 0, 0, 0,
-                                     False, 0, empty_callout, 0)
+            if face_names:
+                doc.ClearSelection2(True)
+            plane_ok = doc.Extension.SelectByID2(plane_name, "PLANE", 0, 0, 0,
+                                                 bool(face_names) is False, 1,
+                                                 empty_callout, 0)
+            if not plane_ok:
+                return self._result(False,
+                    f"Draft failed: could not select neutral plane '{plane_name}'.",
+                    SwErrors.swSelectionError)
 
-            # Select faces to draft
             if face_names:
                 for name in face_names:
                     doc.Extension.SelectByID2(name, "FACE", 0, 0, 0,
-                                             True, 0, empty_callout, 0)
+                                              True, 2, empty_callout, 0)
 
             feat = None
             method_used = ""
 
+            # InsertMultiFaceDraft(Angle, FlipDir, EdgeDraft, PropType,
+            #                      IsStepDraft, IsBodyDraft)
             try:
-                feat = doc.FeatureManager.InsertDraft(angle_rad, False,
-                    0, 0, 0, 0, 1)
+                feat = doc.FeatureManager.InsertMultiFaceDraft(
+                    angle_rad, False, False, 0, False, False)
                 if feat:
-                    method_used = "InsertDraft"
+                    method_used = "InsertMultiFaceDraft"
             except Exception as e:
-                logger.debug(f"InsertDraft failed: {e}")
+                logger.debug(f"InsertMultiFaceDraft failed: {e}")
 
             if feat is None:
                 try:
-                    feat = doc.FeatureManager.FeatureDraft(angle_rad,
-                        True, False, 0, 0, 1, True)
+                    feat = doc.FeatureManager.InsertMfDraft2(
+                        angle_rad, False, False, 0, False)
                     if feat:
-                        method_used = "FeatureDraft"
+                        method_used = "InsertMfDraft2"
                 except Exception as e:
-                    logger.debug(f"FeatureDraft failed: {e}")
+                    logger.debug(f"InsertMfDraft2 failed: {e}")
 
             if feat is None:
                 return self._result(False,
-                    f"Draft failed. Select faces to draft first.",
+                    "Draft failed. Select the faces to draft (face_names) and a neutral plane. "
+                    "If both are selected, the draft API returned no feature - "
+                    "SW 2023 requires an interactive draft.",
                     SwErrors.swFeatureError)
 
             return self._result(True,

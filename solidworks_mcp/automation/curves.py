@@ -16,6 +16,7 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors, SwPlanes
+from ..utils import com_get
 
 logger = logging.getLogger(__name__)
 
@@ -397,44 +398,62 @@ class CurveOperations:
             # Select the curve/body
             empty_callout = win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
 
-            # Try different selection types
-            selected = False
-            for sel_type in ["BODYFEATURE", "EDGE", "SKETCHSEGMENT", "REFERENCECURVES"]:
+            # 1) Move a solid or surface body
+            for sel_type in ["BODYFEATURE", "SOLIDBODY", "SURFACEBODY"]:
                 try:
-                    selected = doc.Extension.SelectByID2(
-                        curve_name, sel_type, 0, 0, 0,
-                        False, 0, empty_callout, 0)
-                    if selected:
+                    if doc.Extension.SelectByID2(curve_name, sel_type, 0, 0, 0,
+                                                 False, 0, empty_callout, 0):
+                        try:
+                            # InsertMoveCopyBody2(TransX, TransY, TransZ, TransDist,
+                            #   RotPointX/Y/Z, RotAngleX/Y/Z, BCopy, NumCopies)
+                            result = doc.FeatureManager.InsertMoveCopyBody2(
+                                dx_m, dy_m, dz_m, 0.0,
+                                0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                False, 1)
+                            if result:
+                                return self._result(True,
+                                    f"Translated '{curve_name}' by ({dx}, {dy}, {dz}) {unit_str}",
+                                    SwErrors.swSuccess,
+                                    {"curve_name": curve_name,
+                                     "dx": dx, "dy": dy, "dz": dz, "unit": unit_str})
+                        except Exception as e:
+                            logger.debug(f"InsertMoveCopyBody2 failed: {e}")
                         break
-                except:
+                except Exception:
                     continue
 
-            if not selected:
-                return self._result(False,
-                    f"Could not select: {curve_name}",
-                    SwErrors.swSelectionError)
+            # 2) Translate the entities of a sketch by moving its points
+            doc.ClearSelection2(True)
+            sketch_feature = None
+            feat = com_get(doc, "FirstFeature")
+            while feat:
+                if (com_get(feat, "GetTypeName2", "") == "ProfileFeature" and
+                        com_get(feat, "Name", "") == curve_name):
+                    sketch_feature = feat
+                feat = com_get(feat, "GetNextFeature")
 
-            # Try FeatureManager.InsertMoveCopyBody
-            # NOTE: This only works on solid/surface BODIES, not reference curves
-            try:
-                fm = doc.FeatureManager
-                # InsertMoveCopyBody(dx, dy, dz, copy, numCopies, ...)
-                result = fm.InsertMoveCopyBody(
-                    dx_m, dy_m, dz_m,  # translation
-                    False,  # copy = False (move, not copy)
-                    1       # numCopies (ignored when copy=False)
-                )
-                if result:
+            if sketch_feature is not None:
+                sketch = com_get(sketch_feature, "GetSpecificFeature2")
+                moved = 0
+                for pt in (com_get(sketch, "GetSketchPoints2", ()) or []):
+                    try:
+                        pt.X = float(pt.X) + dx_m
+                        pt.Y = float(pt.Y) + dy_m
+                        moved += 1
+                    except Exception as e:
+                        logger.debug(f"Sketch point translate failed: {e}")
+                if moved:
                     return self._result(True,
-                        f"Translated '{curve_name}' by ({dx}, {dy}, {dz}) {unit_str}",
+                        f"Translated sketch '{curve_name}' by ({dx}, {dy}) {unit_str} "
+                        f"({moved} points)",
                         SwErrors.swSuccess,
-                        {"curve_name": curve_name,
-                         "dx": dx, "dy": dy, "dz": dz, "unit": unit_str})
-            except Exception as e:
-                logger.debug(f"InsertMoveCopyBody failed (only works on bodies, not curves): {e}")
+                        {"curve_name": curve_name, "dx": dx, "dy": dy,
+                         "dz": dz, "unit": unit_str, "points": moved})
 
             return self._result(False,
-                f"Failed to translate '{curve_name}'",
+                f"Failed to translate '{curve_name}'. Moving is supported for solid/"
+                f"surface bodies and sketch entities; reference curves created from "
+                f"XYZ points cannot be moved.",
                 SwErrors.swUnknownError)
 
         except Exception as e:
@@ -476,42 +495,34 @@ class CurveOperations:
 
             empty_callout = win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
 
-            # Select the source
-            selected = False
-            for sel_type in ["BODYFEATURE", "EDGE", "SKETCHSEGMENT", "REFERENCECURVES"]:
+            # Copying/moving requires a solid or surface body; reference curves
+            # cannot be duplicated by the API.
+            for sel_type in ["BODYFEATURE", "SOLIDBODY", "SURFACEBODY"]:
                 try:
-                    selected = doc.Extension.SelectByID2(
-                        curve_name, sel_type, 0, 0, 0,
-                        False, 0, empty_callout, 0)
-                    if selected:
+                    if doc.Extension.SelectByID2(curve_name, sel_type, 0, 0, 0,
+                                                 False, 0, empty_callout, 0):
+                        try:
+                            result = doc.FeatureManager.InsertMoveCopyBody2(
+                                dx_m, dy_m, dz_m, 0.0,
+                                0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                True, max(1, count))
+                            if result:
+                                return self._result(True,
+                                    f"Copied '{curve_name}' × {count} with offset "
+                                    f"({dx}, {dy}, {dz}) {unit_str}",
+                                    SwErrors.swSuccess,
+                                    {"curve_name": curve_name, "count": count,
+                                     "dx": dx, "dy": dy, "dz": dz, "unit": unit_str})
+                        except Exception as e:
+                            logger.debug(f"InsertMoveCopyBody2 (copy) failed: {e}")
                         break
-                except:
+                except Exception:
                     continue
 
-            if not selected:
-                return self._result(False,
-                    f"Could not select: {curve_name}",
-                    SwErrors.swSelectionError)
-
-            try:
-                fm = doc.FeatureManager
-                result = fm.InsertMoveCopyBody(
-                    dx_m, dy_m, dz_m,
-                    True,   # copy = True
-                    count   # number of copies
-                )
-                if result:
-                    return self._result(True,
-                        f"Copied '{curve_name}' × {count} with offset "
-                        f"({dx}, {dy}, {dz}) {unit_str}",
-                        SwErrors.swSuccess,
-                        {"curve_name": curve_name, "count": count,
-                         "dx": dx, "dy": dy, "dz": dz, "unit": unit_str})
-            except Exception as e:
-                logger.debug(f"InsertMoveCopyBody (copy) failed: {e}")
-
             return self._result(False,
-                f"Failed to copy '{curve_name}'",
+                f"Failed to copy '{curve_name}'. Copying is supported for solid/"
+                f"surface bodies; reference curves created from XYZ points "
+                f"cannot be copied by the API.",
                 SwErrors.swUnknownError)
 
         except Exception as e:
@@ -570,7 +581,7 @@ class CurveOperations:
             # Select the curve
             empty_callout = win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
             selected = False
-            for sel_type in ["EDGE", "SKETCHSEGMENT", "REFERENCECURVES", "BODYFEATURE"]:
+            for sel_type in ["SKETCH", "REFERENCECURVES", "EDGE", "SKETCHSEGMENT", "BODYFEATURE"]:
                 try:
                     selected = doc.Extension.SelectByID2(
                         curve_name, sel_type, 0, 0, 0,
@@ -585,58 +596,49 @@ class CurveOperations:
                     f"Could not select: {curve_name}",
                     SwErrors.swSelectionError)
 
-            # Try InsertSurfaceExtrude
+            # Extrude the selected curve into a reference surface.
+            # FeatureExtruRefSurface3(Sd, Dir, StartCond, OffsetVal, T1, T2,
+            #   D1, D2, Dchk1, Dchk2, Ddir1, Ddir2, Dang1, Dang2,
+            #   OffsetReverse1, OffsetReverse2, TranslateSurface1,
+            #   TranslateSurface2, CapEnd1, CapEnd2, DeleteOriginalFace,
+            #   KnitResult)
+            feat = None
+            method_used = ""
             try:
-                fm = doc.FeatureManager
-                # InsertSurfaceExtrude(directionX, directionY, directionZ, depth, ...)
-                result = fm.InsertSurfaceExtrude(
-                    axis[0], axis[1], axis[2],  # direction vector
-                    depth_m                       # depth in meters
-                )
-                if result:
-                    return self._result(True,
-                        f"Surface extruded from '{curve_name}': "
-                        f"depth={depth} {unit_str}, dir={direction}",
-                        SwErrors.swSuccess,
-                        {"curve_name": curve_name,
-                         "depth": depth, "direction": direction, "unit": unit_str})
+                feat = doc.FeatureManager.FeatureExtruRefSurface3(
+                    True,   # Sd (single direction)
+                    False,  # Dir
+                    0,      # StartCond
+                    0.0,    # OffsetVal
+                    0, 0,   # T1, T2 (blind)
+                    depth_m, 0.0,  # D1, D2
+                    False, False,  # Dchk1, Dchk2
+                    False, False,  # Ddir1, Ddir2
+                    0.0, 0.0,      # Dang1, Dang2
+                    False, False,  # OffsetReverse1/2
+                    False, False,  # TranslateSurface1/2
+                    False, False,  # CapEnd1, CapEnd2
+                    False,         # DeleteOriginalFace
+                    False)         # KnitResult
+                if feat:
+                    method_used = "FeatureExtruRefSurface3"
             except Exception as e:
-                logger.debug(f"InsertSurfaceExtrude failed: {e}")
+                logger.debug(f"FeatureExtruRefSurface3 failed: {e}")
 
-            # Fallback: try BossExtrude (creates solid instead of surface)
-            try:
-                fm = doc.FeatureManager
-                result = fm.FeatureExtrusion3(
-                    True,           # isSolid
-                    False,          # isFlip
-                    False,          # isBothDir
-                    0,              # endCondition (Blind)
-                    0,              # endDistance
-                    depth_m,        # distance
-                    0,              # draftAngle
-                    False,          # isDraftOutward
-                    False,          # isThinSolid
-                    0,              # thinThickness
-                    0,              # thinType
-                    True,           # isAddToMerg
-                    True,           # isUseFeatScope
-                    True,           # isUseAutoSelect
-                    0, 0, 0,        # start offset
-                    False           # isReverseOffset
-                )
-                if result:
-                    return self._result(True,
-                        f"Solid extruded from '{curve_name}': "
-                        f"depth={depth} {unit_str}",
-                        SwErrors.swSuccess,
-                        {"curve_name": curve_name,
-                         "depth": depth, "direction": direction, "unit": unit_str})
-            except Exception as e:
-                logger.debug(f"FeatureExtrusion3 failed: {e}")
+            if feat is None:
+                return self._result(False,
+                    f"Failed to extrude '{curve_name}' into a surface. "
+                    f"FeatureExtruRefSurface3 returns no feature in SolidWorks 2023 "
+                    f"for sketch/curve selections.",
+                    SwErrors.swUnknownError)
 
-            return self._result(False,
-                f"Failed to extrude '{curve_name}'",
-                SwErrors.swUnknownError)
+            return self._result(True,
+                f"Surface extruded from '{curve_name}': depth={depth} {unit_str} "
+                f"[{method_used}]",
+                SwErrors.swSuccess,
+                {"curve_name": curve_name, "depth": depth,
+                 "direction": direction, "unit": unit_str,
+                 "api_method": method_used})
 
         except Exception as e:
             logger.error(f"curve_to_surface error: {e}")

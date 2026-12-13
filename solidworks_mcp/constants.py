@@ -150,18 +150,34 @@ class SwPlanes:
     @classmethod
     def get(cls, name: str) -> str:
         """
-        Get plane name from short name.
-
-        If detection hasn't been run yet via detect_from_doc(), returns
-        the English default. Call detect_from_doc(doc) first for reliable
-        localization.
+        Get the doc's plane name from a short name, an English name, a
+        localized name, or any other feature name (passed through as-is).
         """
-        plane_map = {
+        if not name:
+            return cls.FRONT
+
+        key = name.strip().lower()
+        short_map = {
             "front": cls.FRONT,
             "top": cls.TOP,
             "right": cls.RIGHT,
         }
-        return plane_map.get(name.lower(), cls.FRONT)
+        if key in short_map:
+            return short_map[key]
+
+        known = {
+            cls.FRONT.lower(): cls.FRONT,
+            cls.TOP.lower(): cls.TOP,
+            cls.RIGHT.lower(): cls.RIGHT,
+            cls.FRONT_EN.lower(): cls.FRONT,
+            cls.TOP_EN.lower(): cls.TOP,
+            cls.RIGHT_EN.lower(): cls.RIGHT,
+            cls.FRONT_CN.lower(): cls.FRONT,
+            cls.TOP_CN.lower(): cls.TOP,
+            cls.RIGHT_CN.lower(): cls.RIGHT,
+        }
+        # Unknown name (reference plane, named plane, etc.) - keep it verbatim
+        return known.get(key, name.strip())
 
     @classmethod
     def all(cls) -> list:

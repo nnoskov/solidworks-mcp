@@ -454,10 +454,12 @@ class FeatureOperations:
             feat = None
             method_used = ""
             
-            # Method 1: FeatureFillet3
+            # Method 1: FeatureFillet3(Options, R1, R2, Rho, Ftyp, OverflowType,
+            #         ConicRhoType, Radii, Dist2Arr, RhoArr, SetBackDistances,
+            #         PointRadiusArray, PointDist2Array, PointRhoArray)
             try:
                 feat = doc.FeatureManager.FeatureFillet3(
-                    195, radius_m, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+                    195, radius_m, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
                 )
                 if feat:
                     method_used = "FeatureFillet3"
@@ -509,8 +511,10 @@ class FeatureOperations:
             feat = None
             
             try:
+                # InsertFeatureChamfer(Options, ChamferType, Width, Angle,
+                #                      OtherDist, VertexChamDist1..3)
                 feat = doc.FeatureManager.InsertFeatureChamfer(
-                    1, dist_m, angle_rad, dist_m, 0, False, False
+                    0, 0, dist_m, angle_rad, dist_m, 0, 0, 0
                 )
             except Exception as e:
                 logger.debug(f"InsertFeatureChamfer failed: {e}")

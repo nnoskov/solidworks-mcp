@@ -236,7 +236,8 @@ class ReferenceGeometryOperations:
 
             axis_feat = None
             try:
-                axis_feat = doc.FeatureManager.InsertAxis2(True)
+                # SW 2023 exposes InsertAxis2 on ModelDoc2, not FeatureManager
+                axis_feat = doc.InsertAxis2(True)
             except Exception as e:
                 logger.debug(f"InsertAxis2 failed: {e}")
 

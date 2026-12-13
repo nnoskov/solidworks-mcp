@@ -365,6 +365,15 @@ class AssemblyOperations:
                     f"Check that the file exists and is a valid SolidWorks part.",
                     SwErrors.swFeatureError)
 
+            # The 2023 API may report success without really inserting anything
+            comps = doc.GetComponents(False)
+            if not comps:
+                return self._result(False,
+                    f"Component was not inserted: SolidWorks 2023 returned no component "
+                    f"for {os.path.basename(filepath)} (AddComponent API is a no-op in "
+                    f"this environment). Insert the component manually in SolidWorks.",
+                    SwErrors.swFeatureError)
+
             return self._result(True,
                 f"Inserted {os.path.basename(filepath)} at "
                 f"({x}{unit_str}, {y}{unit_str}, {z}{unit_str}) [{method_used}]",

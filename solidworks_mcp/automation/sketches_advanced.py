@@ -15,6 +15,7 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors
+from ..utils import com_get
 
 logger = logging.getLogger(__name__)
 
@@ -78,17 +79,41 @@ class SketchAdvancedOperations:
             z_array = win32com.client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8,
                                               [0.0] * point_count)
 
-            # Create spline
-            spline = doc.SketchManager.CreateSpline(point_count, x_array, y_array, z_array)
+            # Build the flat point array expected by CreateSpline2
+            point_data = []
+            for x, y in pts_m:
+                point_data.extend([x, y, 0.0])
+            flat = win32com.client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8, point_data)
+
+            spline = None
+            method_used = ""
+
+            # CreateSpline2(PointData, SimulateNaturalEnds) is the current API;
+            # CreateSpline(PointData) is the older single-argument form.
+            try:
+                spline = doc.SketchManager.CreateSpline2(flat, False)
+                if spline is not None:
+                    method_used = "CreateSpline2"
+            except Exception as e:
+                logger.debug(f"CreateSpline2 failed: {e}")
+
+            if spline is None:
+                try:
+                    spline = doc.SketchManager.CreateSpline(flat)
+                    if spline is not None:
+                        method_used = "CreateSpline"
+                except Exception as e:
+                    logger.debug(f"CreateSpline failed: {e}")
 
             if spline is None:
                 return self._result(False, "Spline creation failed - ensure sketch is active",
                                   SwErrors.swSketchError)
 
             return self._result(True,
-                f"Spline created with {point_count} points ({unit_str})",
+                f"Spline created with {point_count} points ({unit_str}) [{method_used}]",
                 SwErrors.swSuccess,
-                {"point_count": point_count, "unit": unit_str})
+                {"point_count": point_count, "unit": unit_str,
+                 "api_method": method_used})
 
         except Exception as e:
             logger.error(f"Draw spline error: {e}\n{traceback.format_exc()}")
@@ -134,44 +159,83 @@ class SketchAdvancedOperations:
             tx_m = self._units.to_meters(text_x, unit)
             ty_m = self._units.to_meters(text_y, unit)
 
-            # Try AddDimension2 - the most reliable across SW versions
+            # AddDimension2 needs the sketch entities preselected; pick the
+            # segments closest to the supplied reference points.
             dim = None
             method_used = ""
 
             try:
-                dim = doc.AddDimension2(x1_m, y1_m, 0, x2_m, y2_m, 0, tx_m, ty_m, 0)
-                if dim:
-                    method_used = "AddDimension2"
+                active_sketch = doc.SketchManager.ActiveSketch
+                if active_sketch is None:
+                    return self._result(False,
+                        "No active sketch. Create a sketch first.",
+                        SwErrors.swSketchError)
+
+                doc.ClearSelection2(True)
+                callout = win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
+                segments = com_get(active_sketch, "GetSketchSegments", ()) or []
+
+                def segment_point(seg):
+                    pt = com_get(seg, "GetStartPoint2", None)
+                    if pt is None:
+                        return (0.0, 0.0)
+                    try:  # sketch point object
+                        return (float(com_get(pt, "X")), float(com_get(pt, "Y")))
+                    except Exception:
+                        try:  # array of doubles
+                            return (float(pt[0]), float(pt[1]))
+                        except Exception:
+                            return (0.0, 0.0)
+
+                picked = 0
+                if segments:
+                    refs = [(x1_m, y1_m)]
+                    if abs(x2_m - x1_m) > 1e-9 or abs(y2_m - y1_m) > 1e-9:
+                        refs.append((x2_m, y2_m))
+                    for rx, ry in refs:
+                        best = min(segments,
+                                   key=lambda sg: (segment_point(sg)[0] - rx) ** 2 +
+                                                  (segment_point(sg)[1] - ry) ** 2)
+                        if best.Select4(True, callout):
+                            picked += 1
+                    if not picked:
+                        doc.Extension.SelectAll()
+
+                # ModelDoc2.AddDimension(x, y, z) creates the dimension for
+                # the current selection at the given text position.
+                if doc.AddDimension(tx_m, ty_m, 0.0):
+                    dim = True
+                    method_used = "AddDimension"
             except Exception as e:
                 logger.debug(f"AddDimension2 failed: {e}")
 
             if dim is None:
-                try:
-                    # Older API
-                    dim = doc.AddDimension(x1_m, y1_m, 0, x2_m, y2_m, 0)
-                    if dim:
-                        method_used = "AddDimension"
-                except Exception as e:
-                    logger.debug(f"AddDimension failed: {e}")
-
-            if dim is None:
                 return self._result(False,
-                    "Dimension creation failed. Ensure sketch is active and points are valid.",
+                    "Dimension creation failed. Ensure the sketch is active and the "
+                    "reference points are on sketch geometry.",
                     SwErrors.swSketchError)
 
-            # Set specific value if requested
+            value_applied = None
             if value is not None:
                 try:
                     dim_value_m = self._units.to_meters(value, unit)
-                    dim.SystemValue = dim_value_m
+                    dims = com_get(active_sketch, "GetDimensions", ()) or []
+                    if dims:
+                        dims[-1].SystemValue = dim_value_m
+                        value_applied = value
                 except Exception as e:
                     logger.debug(f"Could not set dimension value: {e}")
 
+            msg = f"Dimension added ({entity_type}) [{method_used}]"
+            if value is not None and value_applied is None:
+                msg += " - value not applied, drag/edit the dimension in SW"
+
             return self._result(True,
-                f"Dimension added ({entity_type}) [{method_used}]",
+                msg,
                 SwErrors.swSuccess,
                 {"type": entity_type, "unit": unit_str,
-                 "value": value, "api_method": method_used})
+                 "value": value, "value_applied": value_applied,
+                 "api_method": method_used})
 
         except Exception as e:
             logger.error(f"Add dimension error: {e}\n{traceback.format_exc()}")
@@ -283,78 +347,59 @@ class SketchAdvancedOperations:
             cx_m = self._units.to_meters(center_x, unit)
             cy_m = self._units.to_meters(center_y, unit)
 
-            # Select all sketch entities
+            # Select all sketch entities, then rotate via sketch points
             doc.ClearSelection2(True)
 
-            # Select the sketch itself
-            try:
-                active_sketch = doc.SketchManager.ActiveSketch
-                if active_sketch is None:
-                    return self._result(False,
-                        "No active sketch. Create a sketch first.",
-                        SwErrors.swSketchError)
-            except:
+            # SW 2023 does not expose SketchManager.ActiveSketch; the most
+            # recently created sketch is the active one.
+            active_sketch_name = None
+            sketch_feature = None
+            feat = com_get(doc, "FirstFeature")
+            while feat:
+                if com_get(feat, "GetTypeName2", "") == "ProfileFeature":
+                    active_sketch_name = com_get(feat, "Name", "")
+                    sketch_feature = feat
+                feat = com_get(feat, "GetNextFeature")
+
+            if not active_sketch_name:
                 return self._result(False,
-                    "Cannot access sketch. Ensure a sketch is active.",
+                    "No sketch found. Create a sketch first.",
                     SwErrors.swSketchError)
 
-            # Method 1: Edit Sketch and rotate entities
-            try:
-                # Select all in sketch
-                doc.Extension.SelectAll()
+            # Rotate every sketch point around the pivot. SW 2023 does not
+            # expose SketchModifyRotate, but ISketchPoint.X/Y are writable.
+            sketch = com_get(sketch_feature, "GetSpecificFeature2")
 
-                # Create rotation transform
-                angle_rad = math.radians(angle_deg)
-
-                # Use SketchModifyTransform for rotation
-                transform_data = [
-                    math.cos(angle_rad), math.sin(angle_rad), 0,
-                    -math.sin(angle_rad), math.cos(angle_rad), 0,
-                    0, 0, 1,
-                    cx_m, cy_m, 0,
-                    1
-                ]
-
-                transform = win32com.client.VARIANT(
-                    pythoncom.VT_ARRAY | pythoncom.VT_R8, transform_data)
-
-                doc.SketchManager.SketchModifyTransform(transform)
-
-                return self._result(True,
-                    f"Sketch rotated {angle_deg}° around ({center_x}, {center_y}) {unit_str}",
-                    SwErrors.swSuccess,
-                    {"angle_deg": angle_deg, "pivot": {"x": center_x, "y": center_y}})
-
-            except Exception as e:
-                logger.debug(f"SketchModifyTransform failed: {e}")
-
-            # Method 2: Simple approach - rotate via InsertSketch2 with transform
-            try:
-                angle_rad = math.radians(angle_deg)
-                cos_a = math.cos(angle_rad)
-                sin_a = math.sin(angle_rad)
-
-                # Build rotation matrix
-                rotation = [
-                    cos_a, sin_a, 0, 0,
-                    -sin_a, cos_a, 0, 0,
-                    0, 0, 1, 0,
-                    0, 0, 0, 1
-                ]
-
-                doc.InsertSketch2(True)
-                doc.SketchModifyTransform(rotation)
-
-                return self._result(True,
-                    f"Sketch rotated {angle_deg}° (fallback method)",
-                    SwErrors.swSuccess,
-                    {"angle_deg": angle_deg})
-
-            except Exception as e2:
+            if sketch is None:
                 return self._result(False,
-                    f"Rotation failed: {e2}. "
-                    f"As fallback, recreate the sketch at the rotated angle.",
+                    "Could not access the active sketch geometry.",
                     SwErrors.swSketchError)
+
+            angle_rad = math.radians(angle_deg)
+            cos_a, sin_a = math.cos(angle_rad), math.sin(angle_rad)
+            points = com_get(sketch, "GetSketchPoints2", ()) or []
+            moved = 0
+            for pt in points:
+                try:
+                    px, py = float(pt.X), float(pt.Y)
+                    dx, dy = px - cx_m, py - cy_m
+                    pt.X = cx_m + dx * cos_a - dy * sin_a
+                    pt.Y = cy_m + dx * sin_a + dy * cos_a
+                    moved += 1
+                except Exception as e:
+                    logger.debug(f"Point rotate failed: {e}")
+
+            if not moved:
+                return self._result(False,
+                    "Rotation failed: the sketch has no editable points.",
+                    SwErrors.swSketchError)
+
+            return self._result(True,
+                f"Sketch rotated {angle_deg}° around ({center_x}, {center_y}) {unit_str} "
+                f"({moved} points)",
+                SwErrors.swSuccess,
+                {"angle_deg": angle_deg, "pivot": {"x": center_x, "y": center_y},
+                 "points": moved, "api_method": "SketchPoint.Transform"})
 
         except Exception as e:
             logger.error(f"Rotate sketch error: {e}\n{traceback.format_exc()}")
