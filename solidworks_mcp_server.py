@@ -11,11 +11,11 @@ Author: Samsaam Ali Baig
 Usage:
     python solidworks_mcp_server.py
     
-Or configure in Claude Desktop:
+Or configure in your MCP client (`.mcp.json` in the workspace root):
     {
         "mcpServers": {
             "solidworks": {
-                "command": "python",
+                "command": "path/to/.venv/Scripts/python.exe",
                 "args": ["path/to/solidworks_mcp_server.py"]
             }
         }

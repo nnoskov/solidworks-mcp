@@ -5,7 +5,8 @@ Main MCP server entry point with all tools.
 
 Version: 5.0.0 (Enhanced for BWB aircraft modeling)
 Original Author: Samsaam Ali Baig
-Enhanced by: Claude Code with 14 additional tools for advanced modeling
+Enhanced by: XD4REAL with 14 additional tools for advanced modeling
+Developed with: DeepSeek V4.1 Flash
 
 Fixes v4.0.0:
 - execute_python now captures stdout/stderr

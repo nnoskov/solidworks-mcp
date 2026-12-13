@@ -1,6 +1,6 @@
 # SolidWorks MCP Server 🔧
 
-> Automate SolidWorks using natural language through Claude AI and the Model Context Protocol (MCP)
+> Automate SolidWorks using natural language through DeepSeek AI and the Model Context Protocol (MCP)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
@@ -36,7 +36,7 @@
 
 ## 🎯 What is This?
 
-**SolidWorks MCP Server** is a [Model Context Protocol](https://modelcontextprotocol.io/) server that lets Claude AI control SolidWorks through natural language. Instead of manually clicking through menus, you simply tell Claude what to design — and it builds it for you.
+**SolidWorks MCP Server** is a [Model Context Protocol](https://modelcontextprotocol.io/) server that lets DeepSeek AI control SolidWorks through natural language. Instead of manually clicking through menus, you simply tell DeepSeek what to design — and it builds it for you.
 
 **Example prompts:**
 - *"Create a new part, draw an airfoil sketch, and loft it into a wing"*
@@ -44,6 +44,8 @@
 - *"Assemble these two parts with coincident and concentric mates"*
 - *"Export the active document as STEP and take a screenshot"*
 - *"Run a self-review: check bounding box and export preview images"*
+
+> 🤖 **AI-assisted development:** this project is actively developed with the **DeepSeek V4.1 Flash** model — code changes, refactoring, and documentation are produced and reviewed by it.
 
 ---
 
@@ -89,7 +91,7 @@
 - **OS:** Windows 10 or Windows 11
 - **SolidWorks:** 2023, 2024, or 2025 (must be installed and licensed)
 - **Python:** 3.10 or higher
-- **Claude:** Claude Desktop app or Claude Code
+- **MCP client:** VS Code with GitHub Copilot, or any MCP-compatible client
 
 ---
 
@@ -136,38 +138,12 @@ Copy `.mcp.json.example` to `.mcp.json` in the project root and replace the plac
 
 > Working in a different project? See [Using the Server from Another Project](#-using-the-server-from-another-project) for multi-server setups and user-level configuration.
 
-**Claude**
-
-**Claude Code** (`C:\Users\YOUR_NAME\.claude\.mcp.json`):
-
-```json
-{
-  "mcpServers": {
-    "solidworks": {
-      "command": "python",
-      "args": ["D:\\path\\to\\solidworks-mcp\\solidworks_mcp_server.py"]
-    }
-  }
-}
-```
-
-**Claude Desktop** (`C:\Users\YOUR_NAME\AppData\Roaming\Claude\claude_desktop_config.json`):
-
-```json
-{
-  "mcpServers": {
-    "solidworks": {
-      "command": "python",
-      "args": ["C:\\path\\to\\solidworks-mcp\\solidworks_mcp_server.py"]
-    }
-  }
-}
-```
+Any other MCP-compatible client that accepts a `mcpServers` map works the same way — point `command` at the virtualenv interpreter and `args` at `solidworks_mcp_server.py`, exactly as shown above.
 
 ### 4. Launch
 
 1. Open **SolidWorks** first
-2. Start the MCP server in **VS Code**, or restart **Claude Desktop** / **Claude Code**
+2. Start the MCP server in **VS Code** (or restart your MCP client)
 3. Start designing! 🎉
 
 ---
@@ -310,7 +286,6 @@ To make the server available in every workspace without copying files, run **MCP
 - **One instance at a time.** Endpoints connect to the same running SolidWorks COM session, so avoid starting the `solidworks` server from two configs at once (for example user-level *and* project-level) — concurrent calls will fight over the same documents.
 - **Restart after updating.** The server process holds the code in memory; after `git pull` in this repository, restart it via **MCP: List Servers** in every workspace that uses it.
 - **Single SolidWorks instance.** A server always attaches to the active SolidWorks application, so running a separate instance per project is not supported.
-- **Claude Code:** `claude mcp add --scope user solidworks -- "D:\path\to\solidworks-mcp\.venv\Scripts\python.exe" "D:\path\to\solidworks-mcp\solidworks_mcp_server.py"` registers the server for all projects; `--scope project` writes it to the project's `.mcp.json` instead.
 
 ---
 
@@ -358,6 +333,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 
 - **Original author:** Samsaam Ali Baig ([@alisamsam](https://github.com/alisamsam))
 - **Enhanced by:** XD4REAL — added 39 tools (airfoil, curves, assembly, analysis, review, advanced features)
+- **AI-assisted development:** maintained with the **DeepSeek V4.1 Flash** model
 
 ---
 

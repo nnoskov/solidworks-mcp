@@ -126,7 +126,7 @@ class ScreenshotOperations:
                 return self._result(False, "SolidWorks window not found", SwErrors.swSolidWorksNotFound)
 
             # Only minimize MY tool windows (terminal, browser), leave user's workspace intact
-            MY_KEYWORDS = ["clawd", "Clawd", "Claude", "claude", "Playwright", "RocketView"]
+            MY_KEYWORDS = ["DeepSeek", "deepseek", "Playwright", "RocketView"]
             minimized_hwnds = []
             def minimize_mine(hwnd, _):
                 if hwnd == sw_hwnd: return
