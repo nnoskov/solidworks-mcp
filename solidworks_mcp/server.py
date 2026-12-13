@@ -3,7 +3,7 @@ SolidWorks MCP Server
 ---------------------
 Main MCP server entry point with all tools.
 
-Version: 5.0.0 (Enhanced for BWB aircraft modeling)
+Version: 3.1.0 (Enhanced for BWB aircraft modeling)
 Original Author: Samsaam Ali Baig
 Enhanced by: XD4REAL with 14 additional tools for advanced modeling
 Developed with: DeepSeek V4.1 Flash
@@ -32,6 +32,7 @@ from mcp.server.stdio import stdio_server
 from mcp.types import Tool, TextContent
 
 # Local imports
+from . import __version__
 from .automation import SolidWorksAutomation
 from .constants import SwErrors
 from .config import get_config, save_config
@@ -53,7 +54,7 @@ logger = logging.getLogger("SolidWorksMCP")
 # ============================================================================
 
 sw_automation = SolidWorksAutomation()
-server = Server("solidworks-mcp-server")
+server = Server("solidworks-mcp-server", version=__version__)
 
 
 # ============================================================================

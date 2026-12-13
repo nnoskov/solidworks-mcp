@@ -4,7 +4,8 @@
 **Project:** SolidWorks MCP Server  
 **Original author:** Samsaam Ali Baig  
 **Start Date:** January 2026  
-**Target:** Production-Ready v3.0  
+**Target:** Production-Ready v3.1  
+**Current version:** `3.1.0` (`solidworks_mcp.__version__`)
 **Status updated:** 2026-12-13 — 61 tools implemented, verified on
 [nnoskov/solidworks-mcp](https://github.com/nnoskov/solidworks-mcp) with
 **SOLIDWORKS 2023 SP5.0** (build `31.5.0.0052`)
@@ -124,6 +125,7 @@ session, not estimated.
 | Component | Version |
 |-----------|---------|
 | Repository | [nnoskov/solidworks-mcp](https://github.com/nnoskov/solidworks-mcp) |
+| Project version | `3.1.0` (`solidworks_mcp.__version__`, reported in MCP `serverInfo`) |
 | SolidWorks | SOLIDWORKS 2023 SP5.0 (Premium), build `31.5.0.0052` |
 | SolidWorks API revision | `31.5.0` |
 | Python | 3.12 |
@@ -2947,8 +2949,7 @@ Last audit: 2026-12-13 against SOLIDWORKS 2023 SP5.0.
 |---------|------|---------|
 | 2.3 | Jan 2026 | Baseline at roadmap authoring — 11 tools |
 | 3.0 | Jan 2026 | 61 tools: sketches, features, curves, airfoil, assembly, analysis, export, review |
-| 3.1 | Jan 2026 | 61 tools; added airfoil, curves, assembly, analysis, self-review, advanced features |
-| 5.0 | 2026-12-13 | Verified on SOLIDWORKS 2023 SP5.0 (build `31.5.0.0052`). 61 tools exercised: 51 working, 10 blocked by SW 2023 API. Fixed revolve signature, through-all both-direction cuts, end-condition constants, mass properties, sketch dimension/rotate, loft, linear pattern, axis creation, in-place save, bounding box, plane-name resolution. Added tested-configuration section to README. |
+| 3.1.0 | 2026-12-13 | **Current.** Includes airfoil, curve, assembly, analysis and self-review tooling (61 tools). Verified on SOLIDWORKS 2023 SP5.0 (build `31.5.0.0052`): 61 tools exercised, 51 working, 10 blocked by the SW 2023 API. Fixed revolve signature, through-all both-direction cuts, end-condition constants, mass properties, sketch dimensions/rotation, loft, linear pattern, axis creation, in-place save, bounding box, plane-name resolution. Version is now reported from `solidworks_mcp.__version__` in MCP `serverInfo`. |
 
 ---
 

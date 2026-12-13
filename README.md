@@ -160,7 +160,7 @@ solidworks-mcp/
 ├── solidworks_com.py                 # Raw COM helpers (legacy)
 ├── solidworks_simulation.py          # Simulation module
 ├── solidworks_mcp/                   # Main package
-│   ├── __init__.py                  # Package exports (v3.0.0)
+│   ├── __init__.py                  # Package exports (v3.1.0)
 │   ├── server.py                    # MCP server & tool definitions (61 tools)
 │   ├── config.py                    # Configuration management
 │   ├── config.json                  # Default settings
@@ -323,6 +323,7 @@ All 61 tools were exercised end-to-end against a live SolidWorks session while d
 
 | Component | Version |
 |-----------|---------|
+| Project version | `3.1.0` (`solidworks_mcp.__version__`, reported in MCP `serverInfo`) |
 | SolidWorks | **SOLIDWORKS 2023 SP5.0** (Premium), build `31.5.0.0052` |
 | SolidWorks API revision | `31.5.0` |
 | OS | Windows 11 |

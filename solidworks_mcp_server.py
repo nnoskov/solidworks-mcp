@@ -5,7 +5,7 @@ SolidWorks MCP Server - Entry Point
 ------------------------------------
 Run this file to start the MCP server.
 
-Version: 3.0.0
+Version: 3.1.0
 Author: Samsaam Ali Baig
 
 Usage:
