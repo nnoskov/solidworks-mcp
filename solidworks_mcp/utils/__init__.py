@@ -20,6 +20,8 @@ from .sw_finder import (
     get_solidworks_info,
 )
 
+from .com import com_get
+
 __all__ = [
     # Units
     "Unit",
@@ -34,4 +36,7 @@ __all__ = [
     "find_solidworks",
     "find_template",
     "get_solidworks_info",
+
+    # COM helpers
+    "com_get",
 ]

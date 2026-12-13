@@ -11,7 +11,21 @@ from pathlib import Path
 from dataclasses import dataclass, field, asdict
 from typing import Optional, Dict, Any
 
+try:
+    from dotenv import load_dotenv
+except ImportError:  # python-dotenv is optional
+    load_dotenv = None
+
 logger = logging.getLogger(__name__)
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# Environment variables that override config.json values
+ENV_OVERRIDES = {
+    "SOLIDWORKS_EXE_PATH": "exe_path",
+    "DEFAULT_UNIT": "default_unit",
+    "LOG_LEVEL": "log_level",
+}
 
 
 @dataclass
@@ -77,10 +91,21 @@ class SolidWorksConfig:
         """Get default config file path"""
         return Path(__file__).parent / "config.json"
     
+    @staticmethod
+    def load_env() -> None:
+        """Load .env from the project root (if python-dotenv is available)"""
+        if load_dotenv is None:
+            return
+        env_file = PROJECT_ROOT / ".env"
+        if env_file.exists():
+            load_dotenv(env_file)
+    
     @classmethod
     def load(cls, config_path: Optional[str] = None) -> 'SolidWorksConfig':
         """
         Load configuration from JSON file
+        
+        Environment variables (and .env) override values from the JSON file.
         
         Args:
             config_path: Path to config file (uses default if None)
@@ -93,19 +118,35 @@ class SolidWorksConfig:
         else:
             config_path = Path(config_path)
         
+        cls.load_env()
+        
+        data: Dict[str, Any] = {}
         if config_path.exists():
             try:
                 with open(config_path, 'r', encoding='utf-8') as f:
                     data = json.load(f)
                 logger.info(f"Loaded config from: {config_path}")
-                return cls(**data)
             except json.JSONDecodeError as e:
                 logger.error(f"Invalid JSON in config file: {e}")
+                data = {}
             except TypeError as e:
                 logger.error(f"Invalid config structure: {e}")
+                data = {}
         
-        logger.info("Using default configuration")
-        return cls()
+        for env_name, config_key in ENV_OVERRIDES.items():
+            value = os.environ.get(env_name)
+            if value:
+                data[config_key] = value
+        
+        if not data:
+            logger.info("Using default configuration")
+            return cls()
+        try:
+            return cls(**data)
+        except TypeError as e:
+            logger.error(f"Invalid config structure: {e}")
+            logger.info("Using default configuration")
+            return cls()
     
     def save(self, config_path: Optional[str] = None) -> bool:
         """

@@ -13,6 +13,7 @@ from typing import Dict, List, Optional
 from pathlib import Path
 
 from ..constants import SwErrors
+from ..utils import com_get
 
 logger = logging.getLogger(__name__)
 
@@ -136,21 +137,15 @@ class ReviewOperations:
             feat = doc.FirstFeature
             while feat:
                 try:
-                    feat_type = feat.GetTypeName2
-                    if callable(feat_type):
-                        feat_type = feat_type()
+                    feat_type = com_get(feat, "GetTypeName2")
                     features.append({
-                        "name": feat.Name,
+                        "name": com_get(feat, "Name", "<unknown>"),
                         "type": feat_type,
                     })
                 except Exception:
                     pass
-                try:
-                    next_feat = feat.GetNextFeature
-                    if callable(next_feat):
-                        next_feat = next_feat()
-                    feat = next_feat
-                except Exception:
+                feat = com_get(feat, "GetNextFeature")
+                if feat is None:
                     break
         except Exception as exc:
             feature_error = str(exc)
@@ -158,7 +153,7 @@ class ReviewOperations:
         summary = {
             "title": self._get_doc_title(doc) if hasattr(self, '_get_doc_title') else "",
             "path": self._get_doc_path(doc) if hasattr(self, '_get_doc_path') else "",
-            "type": doc.GetType() if doc else -1,
+            "type": self._get_doc_type(doc) if doc else -1,
             "feature_count": len(features),
             "features": features,
         }
@@ -411,7 +406,7 @@ class ReviewOperations:
                 if not component_keyword:
                     return self._result(False, "component_keyword required for component target.",
                                       SwErrors.swInvalidInput)
-                if doc.GetType() != 2:
+                if self._get_doc_type(doc) != 2:
                     return self._result(False, "Component appearance requires an active assembly.",
                                       SwErrors.swInvalidInput)
                 # Find component by keyword
@@ -491,9 +486,7 @@ class ReviewOperations:
 
             for comp in components:
                 try:
-                    name = comp.Name2
-                    if callable(name):
-                        name = name()
+                    name = com_get(comp, "Name2", "")
                     if keyword.lower() in str(name).lower():
                         return comp
                 except Exception:

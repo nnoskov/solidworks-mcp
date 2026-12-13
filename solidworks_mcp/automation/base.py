@@ -17,7 +17,7 @@ import pythoncom
 
 from ..constants import SwErrors, SwPlanes, SwDocumentTypes, SwViews
 from ..config import get_config
-from ..utils import UnitConverter, find_solidworks, find_template
+from ..utils import UnitConverter, find_solidworks, find_template, com_get
 
 logger = logging.getLogger(__name__)
 
@@ -263,20 +263,28 @@ class SolidWorksAutomation:
     
     def _get_doc_title(self, doc) -> str:
         """Get document title (handles property/method difference)"""
-        try:
-            title = doc.GetTitle
-            if callable(title):
-                return title()
-            return title
-        except:
-            return "Unknown"
+        return com_get(doc, "GetTitle", "Unknown")
     
     def _get_doc_path(self, doc) -> str:
         """Get document path (handles property/method difference)"""
+        return com_get(doc, "GetPathName", "")
+    
+    def _get_first_document(self):
+        """Get first open document (handles property/method difference)"""
+        return com_get(self._sw_app, "GetFirstDocument")
+    
+    def _get_next_document(self, doc):
+        """Get next open document (handles property/method difference)"""
+        return com_get(doc, "GetNext")
+    
+    def _get_doc_type(self, doc) -> int:
+        """Get document type id (handles property/method difference)"""
+        doc_type = com_get(doc, "GetType", -1)
         try:
-            path = doc.GetPathName
-            if callable(path):
-                return path()
-            return path
-        except:
-            return ""
+            return int(doc_type)
+        except (TypeError, ValueError):
+            return -1
+    
+    def _next_feature(self, feat):
+        """Get next feature in the tree (handles property/method difference)"""
+        return com_get(feat, "GetNextFeature")

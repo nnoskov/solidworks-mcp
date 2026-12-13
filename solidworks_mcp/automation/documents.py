@@ -339,7 +339,7 @@ class DocumentOperations:
                 3: "Drawing"
             }
             
-            doc_type = doc.GetType()
+            doc_type = self._get_doc_type(doc)
             title = self._get_doc_title(doc)
             path = self._get_doc_path(doc)
             
@@ -371,25 +371,23 @@ class DocumentOperations:
                     return r
             
             docs = []
-            doc = self._sw_app.GetFirstDocument()
-            
+            doc = self._get_first_document()
+
             while doc:
                 try:
-                    title = doc.GetTitle
-                    if callable(title):
-                        title = title()
-                    doc_type = doc.GetType()
-                    
+                    title = self._get_doc_title(doc)
+                    doc_type = self._get_doc_type(doc)
+
                     type_names = {1: "Part", 2: "Assembly", 3: "Drawing"}
-                    
+
                     docs.append({
                         "title": title,
                         "type": type_names.get(doc_type, "Unknown")
                     })
                 except:
                     pass
-                
-                doc = doc.GetNext()
+
+                doc = self._get_next_document(doc)
             
             return self._result(True, f"{len(docs)} document(s) open",
                               SwErrors.swSuccess, {"documents": docs})

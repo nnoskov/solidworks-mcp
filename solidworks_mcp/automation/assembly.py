@@ -69,12 +69,7 @@ class AssemblyOperations:
                 return err
 
             # Verify we're in an assembly
-            try:
-                doc_type = doc.GetType
-                if callable(doc_type):
-                    doc_type = doc_type()
-            except:
-                doc_type = doc.GetType()
+            doc_type = self._get_doc_type(doc)
 
             if doc_type != 2:  # swDocASSEMBLY = 2
                 return self._result(False,
@@ -214,12 +209,7 @@ class AssemblyOperations:
                 return err
 
             # Check if assembly
-            try:
-                doc_type = doc.GetType
-                if callable(doc_type):
-                    doc_type = doc_type()
-            except:
-                doc_type = doc.GetType()
+            doc_type = self._get_doc_type(doc)
 
             doc.ClearSelection2(True)
             empty_callout = win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
@@ -321,12 +311,7 @@ class AssemblyOperations:
                 return err
 
             # Verify we're in an assembly
-            try:
-                doc_type = doc.GetType
-                if callable(doc_type):
-                    doc_type = doc_type()
-            except:
-                doc_type = doc.GetType()
+            doc_type = self._get_doc_type(doc)
 
             if doc_type != 2:  # swDocASSEMBLY
                 return self._result(False,

@@ -34,7 +34,7 @@ from mcp.types import Tool, TextContent
 from .automation import SolidWorksAutomation
 from .constants import SwErrors
 from .config import get_config, save_config
-from .utils import get_solidworks_info, set_default_unit
+from .utils import get_solidworks_info, set_default_unit, com_get
 
 # Configure logging
 config = get_config()
@@ -1396,31 +1396,19 @@ def _list_features_fixed() -> Dict:
                 feat_type = ""
                 suppressed = False
                 
-                try:
-                    name = feat.Name
-                except:
-                    name = "<unknown>"
+                name = com_get(feat, "Name", "<unknown>")
                 
                 # FIXED: GetTypeName2 is a property in SW 2025 COM
-                try:
-                    feat_type = feat.GetTypeName2
-                    if callable(feat_type):
-                        feat_type = feat_type()
-                except:
-                    try:
-                        feat_type = feat.GetTypeName()
-                    except:
-                        feat_type = "<unknown>"
+                feat_type = com_get(feat, "GetTypeName2")
+                if feat_type is None:
+                    feat_type = com_get(feat, "GetTypeName", "<unknown>")
                 
-                try:
-                    suppressed = feat.IsSuppressed()
-                except:
-                    suppressed = False
+                suppressed = bool(com_get(feat, "IsSuppressed", False))
                 
                 features.append({
                     "name": name,
                     "type": feat_type,
-                    "suppressed": bool(suppressed)
+                    "suppressed": suppressed
                 })
                 
             except Exception as e:
@@ -1431,11 +1419,8 @@ def _list_features_fixed() -> Dict:
                 })
             
             # FIXED: GetNextFeature is a property in SW 2025 COM
-            try:
-                feat = feat.GetNextFeature
-                if callable(feat):
-                    feat = feat()
-            except:
+            feat = sw_automation._next_feature(feat)
+            if feat is None:
                 break
         
         return {
@@ -1611,7 +1596,7 @@ def _list_mates_handler() -> Dict:
         if err:
             return err
 
-        if doc.GetType() != 2:
+        if sw_automation._get_doc_type(doc) != 2:
             return sw_automation._result(False,
                 "list_mates requires an active assembly document.",
                 SwErrors.swInvalidInput)
@@ -1622,9 +1607,7 @@ def _list_mates_handler() -> Dict:
             feat = doc.FirstFeature
             while feat:
                 try:
-                    feat_type = feat.GetTypeName2
-                    if callable(feat_type):
-                        feat_type = feat_type()
+                    feat_type = com_get(feat, "GetTypeName2")
 
                     # Mate-related feature types
                     mate_types = [
@@ -1643,9 +1626,7 @@ def _list_mates_handler() -> Dict:
                         }
                         # Try to get mate status
                         try:
-                            suppressed = feat.IsSuppressed()
-                            if callable(suppressed):
-                                suppressed = suppressed()
+                            suppressed = com_get(feat, "IsSuppressed", False)
                             mate_info["suppressed"] = bool(suppressed)
                         except:
                             pass
@@ -1654,12 +1635,8 @@ def _list_mates_handler() -> Dict:
                 except Exception:
                     pass
 
-                try:
-                    next_feat = feat.GetNextFeature
-                    if callable(next_feat):
-                        next_feat = next_feat()
-                    feat = next_feat
-                except Exception:
+                feat = sw_automation._next_feature(feat)
+                if feat is None:
                     break
         except Exception:
             pass

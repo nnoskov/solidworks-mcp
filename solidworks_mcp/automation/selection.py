@@ -19,6 +19,7 @@ import win32com.client
 import pythoncom
 
 from ..constants import SwErrors, SwPlanes
+from ..utils import com_get
 
 logger = logging.getLogger(__name__)
 
@@ -233,15 +234,15 @@ class SelectionOperations:
                           "EqnFolder", "ConfigTableFolder", "NotesAreaFtrFolder",
                           "AnnotationViewFeat", "FtrFolder")
 
-            def traverse(feat, depth=0):
+            def traverse(feat, depth=0, next_name="GetNextFeature"):
                 """Recursively traverse feature tree"""
                 if feat is None or depth > max_depth:
                     return
 
                 while feat is not None:
                     try:
-                        name = feat.Name
-                        ftype = feat.GetTypeName2
+                        name = com_get(feat, "Name", "")
+                        ftype = com_get(feat, "GetTypeName2", "")
 
                         # Filter system features unless requested
                         if include_system or ftype not in system_types:
@@ -266,22 +267,18 @@ class SelectionOperations:
 
                         # Traverse sub-features
                         if depth < max_depth:
-                            try:
-                                sub = feat.GetFirstSubFeature
-                                if sub:
-                                    traverse(sub, depth + 1)
-                            except:
-                                pass
+                            sub = com_get(feat, "GetFirstSubFeature")
+                            if sub:
+                                traverse(sub, depth + 1, "GetNextSubFeature")
                     except:
                         pass
 
-                    try:
-                        feat = feat.GetNextFeature
-                    except:
+                    feat = com_get(feat, next_name)
+                    if feat is None:
                         break
 
             try:
-                top_feat = doc.FirstFeature
+                top_feat = com_get(doc, "FirstFeature")
                 traverse(top_feat)
             except Exception as e:
                 logger.debug(f"Feature tree traversal error: {e}")
