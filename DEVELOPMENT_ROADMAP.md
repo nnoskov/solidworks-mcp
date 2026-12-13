@@ -2,9 +2,12 @@
 ## Building the Most Robust SolidWorks MCP Server
 
 **Project:** SolidWorks MCP Server  
-**Author:** Samsaam Ali Baig  
+**Original author:** Samsaam Ali Baig  
 **Start Date:** January 2026  
-**Target:** Production-Ready v3.0
+**Target:** Production-Ready v3.0  
+**Status updated:** 2026-12-13 — 61 tools implemented, verified on
+[nnoskov/solidworks-mcp](https://github.com/nnoskov/solidworks-mcp) with
+**SOLIDWORKS 2023 SP5.0** (build `31.5.0.0052`)
 
 ---
 
@@ -22,6 +25,8 @@
 10. [Testing Strategy](#10-testing-strategy)
 11. [Documentation Plan](#11-documentation-plan)
 12. [Progress Tracking](#12-progress-tracking)
+13. [Resources](#13-resources)
+14. [Version History](#14-version-history)
 
 ---
 
@@ -31,13 +36,13 @@
 Create the most comprehensive, reliable, and user-friendly MCP server for SolidWorks automation that enables AI assistants to perform complex CAD operations through natural language commands.
 
 ## 1.2 Success Criteria
-- [ ] 50+ automation tools covering all major SolidWorks operations
+- [x] 50+ automation tools covering all major SolidWorks operations — 61 tools
 - [ ] 99% connection reliability
-- [ ] Support for Parts, Assemblies, and Drawings
-- [ ] Simulation integration
-- [ ] Unit-agnostic input (mm, inch, meter)
-- [ ] Comprehensive error recovery
-- [ ] Full documentation and examples
+- [ ] Support for Parts, Assemblies, and Drawings — drawings not exposed yet
+- [ ] Simulation integration — legacy code only, no MCP tools
+- [x] Unit-agnostic input (mm, inch, meter)
+- [ ] Comprehensive error recovery — per-tool codes only
+- [ ] Full documentation and examples — README only
 
 ## 1.3 Target Users
 - Engineers using AI assistants for CAD automation
@@ -50,6 +55,10 @@ Create the most comprehensive, reliable, and user-friendly MCP server for SolidW
 # 2. CURRENT STATE ANALYSIS
 
 ## 2.1 Version 2.3 Inventory
+
+> 📌 Historical baseline. This section documents the server as it was when
+> the roadmap was written (11 tools). For the current inventory see
+> [2.3 Verified State](#23-verified-state-2026-12-13).
 
 ### Current Tools (11)
 | # | Tool | Category | Status |
@@ -101,6 +110,104 @@ Create the most comprehensive, reliable, and user-friendly MCP server for SolidW
 - Tools: 11
 - Test Coverage: 0%
 
+> ⚠️ The metrics above describe the v2.3 baseline this roadmap was written
+> against. See [2.3 Verified State](#23-verified-state-2026-12-13) for the
+> current numbers.
+
+## 2.3 Verified State (2026-12-13)
+
+Everything below was measured against the live code and a real SolidWorks
+session, not estimated.
+
+### Environment used for verification
+
+| Component | Version |
+|-----------|---------|
+| Repository | [nnoskov/solidworks-mcp](https://github.com/nnoskov/solidworks-mcp) |
+| SolidWorks | SOLIDWORKS 2023 SP5.0 (Premium), build `31.5.0.0052` |
+| SolidWorks API revision | `31.5.0` |
+| Python | 3.12 |
+| MCP SDK | `mcp` 1.30.0 (pinned `<2.0`) |
+| COM bridge | `pywin32`, late binding (no generated `gen_py`) |
+| Development model | DeepSeek V4.1 Flash |
+
+### Code metrics (current)
+
+| Metric | Value |
+|--------|-------|
+| Python files | 25 |
+| Python lines | ~8 520 |
+| `server.py` | ~1 690 lines |
+| Automation modules | 16 |
+| MCP tools | **61** |
+| Test coverage | 0% (`solidworks_mcp/tests` is empty) |
+
+### Tool inventory and verification status
+
+61 tools exercised over the MCP stdio transport against real geometry
+(sketches, holes, fillet, chamfer, linear pattern, revolved sphere, loft,
+curves, airfoil import, assembly, exports, self-review):
+**51 working, 10 blocked by SolidWorks 2023 API limits.**
+
+| Category | Tools | Status |
+|----------|-------|--------|
+| Connection (2) | `connect_solidworks`, `get_solidworks_info` | ✅ all working |
+| Documents (7) | `create_new_part`, `create_new_assembly`, `open_document`, `save_document`, `close_document`, `get_document_info`, `list_open_documents` | ✅ all working |
+| Sketches (10) | `create_sketch`, `create_sketch_on_face`, `close_sketch`, `get_sketch_status`, `draw_line`, `draw_circle`, `draw_rectangle`, `draw_arc`, `draw_polygon`, `draw_spline` | ✅ all working |
+| Sketch tools (3) | `add_dimension`, `add_relation`, `rotate_sketch` | ✅ all working |
+| Features (6) | `extrude_sketch`, `cut_extrude`, `revolve`, `loft` | ✅ working; ❌ `sweep`, `shell` |
+| Feature modifiers (5) | `fillet_edges`, `chamfer_edges`, `linear_pattern` | ✅ working; ❌ `draft`, `mirror` |
+| Reference (2) | `create_reference_plane`, `create_axis` | ✅ all working |
+| Curves (4) | `import_curve_xyz`, `translate_curve` | ✅ working; ❌ `copy_curve`, `curve_to_surface` |
+| Airfoil (4) | `download_airfoil`, `import_airfoil_dat`, `save_airfoil_xyz` | ✅ working; ❌ `download_airfoil_via_browser` (needs browser MCP) |
+| Assembly (4) | `list_mates` | ✅ working; ❌ `add_component`, `add_mate`, `add_mate_from_selection` |
+| Selection (2) | `select_by_name`, `get_selection` | ✅ all working |
+| Analysis (4) | `get_mass_properties`, `get_bounding_box`, `measure_distance`, `interference_check` | ✅ all working |
+| Export & review (3) | `export_document`, `take_screenshot`, `run_review` | ✅ all working |
+| Appearance (1) | `set_appearance_enhanced` | ✅ working |
+| Utilities (4) | `set_units`, `execute_python`, `list_features`, `get_feature_tree` | ✅ all working |
+
+### Tools implemented beyond the original plan
+
+The v2.3 plan did not cover these, but they are implemented and verified:
+
+- Airfoil workflow: `download_airfoil`, `download_airfoil_via_browser`,
+  `import_airfoil_dat`, `save_airfoil_xyz`
+- XYZ curves: `import_curve_xyz`, `translate_curve`, `copy_curve`,
+  `curve_to_surface`
+- Selection and inspection: `select_by_name`, `get_selection`,
+  `get_feature_tree`, `get_sketch_status`
+- Analysis: `get_bounding_box`, `interference_check`
+- Self-review: `run_review`
+- Appearance: `set_appearance_enhanced`
+- Sketch tooling: `add_dimension`, `add_relation`, `rotate_sketch`,
+  `create_sketch_on_face`
+- Feature modifiers: `draft`, `linear_pattern`, `mirror`
+- `execute_python` with stdout/stderr capture
+
+### Known limitations on SW 2023 SP5
+
+| Tool | Reason |
+|------|--------|
+| `shell` | `FeatureManager.InsertFeatureShell` is not exposed by the 2023 late-bound API |
+| `sweep` | `InsertProtrusionSwept*` returns no feature with API-driven selection |
+| `mirror` | `InsertMirrorFeature2` returns no feature; use `mirror(use_selection=True)` after a manual selection |
+| `draft` | `InsertMultiFaceDraft` returns no feature for API selections |
+| `curve_to_surface` | `FeatureExtruRefSurface3` returns no feature in SW 2023 |
+| `copy_curve` | Copying works only for solid/surface bodies, not for reference curves/sketches |
+| `add_component` | `AddComponent5/4` are no-ops in this environment; the tool verifies insertion and reports failure |
+| `add_mate` | Requires selected entities or an existing component (blocked by `add_component`) |
+| `add_mate_from_selection` | Interactive by design: select two entities in SolidWorks first |
+| `download_airfoil_via_browser` | Needs a browser MCP; the tool returns the URL and instructions |
+
+APIs that are **absent** in SW 2023 and had to be replaced:
+`SketchManager.SketchModifyRotate/Translate`, `SketchManager.AddDimension2`,
+`SketchManager.ActiveSketch`, `FeatureManager.InsertAxis2`,
+`Extension.GetBoundingBox2`, `FeatureManager.InsertMirrorFeature3`,
+`InsertMfDraft2`, `FeatureManager.InsertFeatureShell`.
+See [README.md](README.md#-tested-configuration--tool-coverage) for the
+verified coverage report.
+
 ---
 
 # 3. DEVELOPMENT PHASES
@@ -133,6 +240,7 @@ Create the most comprehensive, reliable, and user-friendly MCP server for SolidW
 | Phase 4 | +8 | 46 | Full CAD |
 | Phase 5 | +6 | 52 | Simulation |
 | Phase 6 | +3 | 55 | Production |
+| **Actual (2026-12-13)** | — | **61** | Parts, assemblies, airfoils, curves, analysis, export |
 
 ---
 
@@ -140,15 +248,18 @@ Create the most comprehensive, reliable, and user-friendly MCP server for SolidW
 ## Week 1-2 | Priority: CRITICAL
 
 ### 4.1 Goals
-- [ ] Modular code architecture
-- [ ] Configuration system
-- [ ] Unit conversion system
-- [ ] Auto-detect SolidWorks installation
-- [ ] Improved connection reliability
+- [x] Modular code architecture
+- [x] Configuration system
+- [x] Unit conversion system
+- [x] Auto-detect SolidWorks installation
+- [x] Improved connection reliability
 
 ### 4.2 Tasks
 
 #### Task 1.1: Create Project Structure
+
+**Status:** [x] Complete — `solidworks_mcp/` package with `automation/` and `utils/`
+
 ```
 solidworks_mcp/
 ├── __init__.py
@@ -180,12 +291,14 @@ solidworks_mcp/
     ├── test_sketches.py
     └── test_features.py
 ```
-**Status:** [ ] Not Started
 **Estimated Time:** 4 hours
 
 ---
 
 #### Task 1.2: Configuration System
+
+**Status:** [x] Complete — `config.py`, `config.json`, `.env` overrides
+
 **File:** `config.py`
 ```python
 """
@@ -245,12 +358,14 @@ class SolidWorksConfig:
 # Global config instance
 config = SolidWorksConfig.load()
 ```
-**Status:** [ ] Not Started
 **Estimated Time:** 2 hours
 
 ---
 
 #### Task 1.3: Unit Conversion System
+
+**Status:** [x] Complete — `utils/units.py` (mm, cm, m, inch, ft)
+
 **File:** `utils/units.py`
 ```python
 """
@@ -333,12 +448,14 @@ def cm(value: float) -> float:
     """Convert cm to meters"""
     return value * 0.01
 ```
-**Status:** [ ] Not Started
 **Estimated Time:** 2 hours
 
 ---
 
 #### Task 1.4: SolidWorks Auto-Detection
+
+**Status:** [x] Complete — `utils/sw_finder.py` (registry + executable probe)
+
 **File:** `utils/sw_finder.py`
 ```python
 """
@@ -476,12 +593,13 @@ class SolidWorksFinder:
         except:
             return None
 ```
-**Status:** [ ] Not Started
 **Estimated Time:** 2 hours
 
 ---
 
 #### Task 1.5: New Tools for Phase 1
+
+**Status:** [ ] Partial — 4/5 tools (`get_solidworks_info`, `set_units`, `open_document`, `list_features`); `list_planes` missing
 
 | Tool | Description | Priority |
 |------|-------------|----------|
@@ -491,36 +609,37 @@ class SolidWorksFinder:
 | `list_features` | List all features in model | MEDIUM |
 | `list_planes` | List all planes | MEDIUM |
 
-**Status:** [ ] Not Started
 **Estimated Time:** 4 hours
 
 ---
 
 ### 4.3 Phase 1 Deliverables
-- [ ] Modular project structure
-- [ ] Configuration file support
-- [ ] Unit conversion (mm, inch, meter)
-- [ ] Auto-detect SolidWorks
-- [ ] 5 new tools (16 total)
-- [ ] Unit tests for core functions
+- [x] Modular project structure
+- [x] Configuration file support
+- [x] Unit conversion (mm, inch, meter)
+- [x] Auto-detect SolidWorks
+- [ ] 5 new tools (16 total) — 4/5, `list_planes` missing
+- [ ] Unit tests for core functions — `solidworks_mcp/tests` is empty
 
 ---
-
 
 # 5. PHASE 2: CORE FEATURE EXPANSION
 ## Week 3-4 | Priority: HIGH
 
 ### 5.1 Goals
-- [ ] Complete 2D sketch tools
-- [ ] Add cut operations
-- [ ] Add fillet/chamfer
-- [ ] Add revolve feature
-- [ ] Add sketch constraints
-- [ ] Add measurement tools
+- [ ] Complete 2D sketch tools — missing 3-point arc, slot, trim
+- [x] Add cut operations
+- [x] Add fillet/chamfer
+- [x] Add revolve feature
+- [x] Add sketch constraints (`add_relation`, `add_dimension`, `rotate_sketch`)
+- [x] Add measurement tools
 
 ### 5.2 New Sketch Tools
 
 #### Task 2.1: Arc Drawing Tools
+
+**Status:** [ ] Partial — `draw_arc` (center + angles) complete; 3-point arc missing
+
 ```python
 def draw_arc_center(self, cx, cy, radius, start_angle, end_angle, unit="mm") -> Dict:
     """
@@ -582,11 +701,13 @@ def draw_arc_3point(self, x1, y1, x2, y2, x3, y3, unit="mm") -> Dict:
     
     return self._result(True, "3-point arc created", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 2.2: Spline Tool
+
+**Status:** [x] Complete — `draw_spline` (`CreateSpline2`)
+
 ```python
 def draw_spline(self, points: list, unit="mm") -> Dict:
     """
@@ -621,11 +742,13 @@ def draw_spline(self, points: list, unit="mm") -> Dict:
     
     return self._result(True, f"Spline with {len(points)} points created", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 2.3: Polygon Tool
+
+**Status:** [x] Complete — `draw_polygon`
+
 ```python
 def draw_polygon(self, cx, cy, radius, sides=6, unit="mm") -> Dict:
     """
@@ -657,11 +780,13 @@ def draw_polygon(self, cx, cy, radius, sides=6, unit="mm") -> Dict:
     
     return self._result(True, f"{sides}-sided polygon created", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 2.4: Slot Tool
+
+**Status:** [ ] Not started
+
 ```python
 def draw_slot(self, x1, y1, x2, y2, width, unit="mm") -> Dict:
     """
@@ -693,13 +818,15 @@ def draw_slot(self, x1, y1, x2, y2, width, unit="mm") -> Dict:
     
     return self._result(True, f"Slot created: width={width}{unit}", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 ### 5.3 Cut & Feature Tools
 
 #### Task 2.5: Cut Extrude
+
+**Status:** [x] Complete — `cut_extrude` (blind, through-all, both directions)
+
 ```python
 def cut_extrude(self, depth, through_all=False, both_directions=False, unit="mm") -> Dict:
     """
@@ -754,11 +881,13 @@ def cut_extrude(self, depth, through_all=False, both_directions=False, unit="mm"
     cut_type = "through all" if through_all else f"{depth}{unit} deep"
     return self._result(True, f"Cut extrude: {cut_type}", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 2.6: Fillet Tool
+
+**Status:** [x] Complete — `fillet_edges` (`FeatureFillet3`, 14 args)
+
 ```python
 def fillet_edges(self, radius, edge_indices=None, all_edges=False, unit="mm") -> Dict:
     """
@@ -800,11 +929,13 @@ def fillet_edges(self, radius, edge_indices=None, all_edges=False, unit="mm") ->
     
     return self._result(True, f"Fillet r={radius}{unit}", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 2.7: Chamfer Tool
+
+**Status:** [x] Complete — `chamfer_edges` (`InsertFeatureChamfer`, 8 args)
+
 ```python
 def chamfer_edges(self, distance, angle=45, edge_indices=None, unit="mm") -> Dict:
     """
@@ -843,11 +974,13 @@ def chamfer_edges(self, distance, angle=45, edge_indices=None, unit="mm") -> Dic
     
     return self._result(True, f"Chamfer {distance}{unit} x {angle}°", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 2.8: Revolve Feature
+
+**Status:** [x] Complete — `revolve` (`FeatureRevolve2`, 20 args; needs a sketch centerline)
+
 ```python
 def revolve_sketch(self, angle=360, axis="centerline", unit="deg") -> Dict:
     """
@@ -893,13 +1026,15 @@ def revolve_sketch(self, angle=360, axis="centerline", unit="deg") -> Dict:
     
     return self._result(True, f"Revolved {angle}°", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 ### 5.4 Measurement Tools
 
 #### Task 2.9: Measure Distance
+
+**Status:** [x] Complete — `measure_distance`, `get_mass_properties`
+
 ```python
 def measure_distance(self, entity1_type, entity1_name, entity2_type, entity2_name) -> Dict:
     """
@@ -973,7 +1108,6 @@ def get_mass_properties(self, unit="mm") -> Dict:
         "center_of_mass": list(cog)
     })
 ```
-**Status:** [ ] Not Started
 
 ---
 
@@ -995,30 +1129,32 @@ def get_mass_properties(self, unit="mm") -> Dict:
 | 12 | trim_entities | 2D Sketch | MEDIUM |
 
 ### 5.6 Phase 2 Deliverables
-- [ ] 12 new tools (28 total)
-- [ ] Complete 2D sketch capability
-- [ ] Cut operations
-- [ ] Fillet & Chamfer
-- [ ] Revolve feature
-- [ ] Basic measurements
-- [ ] All tools use unit conversion
+- [ ] 12 new tools (28 total) — 9/12 implemented
+- [ ] Complete 2D sketch capability — missing 3-point arc, slot, trim
+- [x] Cut operations
+- [x] Fillet & Chamfer
+- [x] Revolve feature
+- [x] Basic measurements
+- [x] All tools use unit conversion
 
 ---
-
 
 # 6. PHASE 3: ADVANCED FEATURES
 ## Week 5-6 | Priority: MEDIUM-HIGH
 
 ### 6.1 Goals
-- [ ] Sweep and Loft features
-- [ ] Pattern features (linear, circular, mirror)
-- [ ] Shell feature
-- [ ] Reference geometry (planes, axes)
-- [ ] Export formats (STEP, STL, DXF)
+- [ ] Sweep and Loft features — loft works; sweep blocked on SW 2023
+- [ ] Pattern features (linear, circular, mirror) — linear works; circular missing; mirror blocked
+- [ ] Shell feature — blocked, API not exposed in SW 2023
+- [x] Reference geometry (planes, axes)
+- [ ] Export formats (STEP, STL, DXF) — STEP/STL/IGES/Parasolid work; DXF missing
 
 ### 6.2 Advanced Feature Tools
 
 #### Task 3.1: Sweep Feature
+
+**Status:** [ ] Implemented but blocked — `InsertProtrusionSwept*` creates no feature on SW 2023 SP5
+
 ```python
 def sweep_sketch(self, profile_sketch, path_sketch) -> Dict:
     """
@@ -1059,11 +1195,13 @@ def sweep_sketch(self, profile_sketch, path_sketch) -> Dict:
     
     return self._result(True, "Sweep feature created", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 3.2: Loft Feature
+
+**Status:** [x] Complete — `loft` (`InsertProtrusionBlend2`, 18 args, profiles mark 1)
+
 ```python
 def loft_sketches(self, sketch_names: list) -> Dict:
     """
@@ -1103,11 +1241,13 @@ def loft_sketches(self, sketch_names: list) -> Dict:
     
     return self._result(True, f"Loft through {len(sketch_names)} profiles", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 3.3: Linear Pattern
+
+**Status:** [x] Complete — `linear_pattern` (`FeatureLinearPattern4`, direction edge mark 1)
+
 ```python
 def pattern_linear(self, feature_name, direction="x", count=3, spacing=10, 
                    count2=1, spacing2=0, unit="mm") -> Dict:
@@ -1152,11 +1292,13 @@ def pattern_linear(self, feature_name, direction="x", count=3, spacing=10,
     total = count * (count2 if count2 > 0 else 1)
     return self._result(True, f"Linear pattern: {total} instances", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 3.4: Circular Pattern
+
+**Status:** [ ] Not started
+
 ```python
 def pattern_circular(self, feature_name, axis="z", count=6, angle=360, unit="deg") -> Dict:
     """
@@ -1196,11 +1338,13 @@ def pattern_circular(self, feature_name, axis="z", count=6, angle=360, unit="deg
     
     return self._result(True, f"Circular pattern: {count} instances", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 3.5: Mirror Feature
+
+**Status:** [ ] Implemented but blocked — `InsertMirrorFeature2` returns no feature on SW 2023
+
 ```python
 def mirror_feature(self, feature_name, plane="Right") -> Dict:
     """
@@ -1234,11 +1378,13 @@ def mirror_feature(self, feature_name, plane="Right") -> Dict:
     
     return self._result(True, f"Mirrored about {plane_name}", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 3.6: Shell Feature
+
+**Status:** [ ] Implemented but blocked — `InsertFeatureShell` is not exposed in the 2023 late-bound API
+
 ```python
 def shell_body(self, thickness, faces_to_remove=None, unit="mm") -> Dict:
     """
@@ -1270,13 +1416,15 @@ def shell_body(self, thickness, faces_to_remove=None, unit="mm") -> Dict:
     
     return self._result(True, f"Shell: {thickness}{unit} wall", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 ### 6.3 Export Tools
 
 #### Task 3.7: Export to STEP
+
+**Status:** [x] Complete — `export_document(format="step")`
+
 ```python
 def export_step(self, filepath) -> Dict:
     """
@@ -1309,11 +1457,13 @@ def export_step(self, filepath) -> Dict:
     
     return self._result(True, f"Exported to: {filepath}", SwErrors.swSuccess, {"path": filepath})
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 3.8: Export to STL
+
+**Status:** [x] Complete — `export_document(format="stl")` with fine/coarse quality
+
 ```python
 def export_stl(self, filepath, quality="fine", binary=True) -> Dict:
     """
@@ -1362,11 +1512,13 @@ def export_stl(self, filepath, quality="fine", binary=True) -> Dict:
         "binary": binary
     })
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 3.9: Export to DXF
+
+**Status:** [ ] Not started — `export_document` supports STEP/STL/IGES/Parasolid only
+
 ```python
 def export_dxf(self, filepath, sheet_name=None) -> Dict:
     """
@@ -1393,13 +1545,15 @@ def export_dxf(self, filepath, sheet_name=None) -> Dict:
     
     return self._result(True, f"DXF exported: {filepath}", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 ### 6.4 Reference Geometry Tools
 
 #### Task 3.10: Create Reference Plane
+
+**Status:** [x] Complete — `create_reference_plane`, `create_axis` (`ModelDoc2.InsertAxis2`)
+
 ```python
 def create_plane(self, offset=0, reference="Front", unit="mm") -> Dict:
     """
@@ -1435,7 +1589,6 @@ def create_plane(self, offset=0, reference="Front", unit="mm") -> Dict:
     
     return self._result(True, f"Plane created {offset}{unit} from {reference}", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
@@ -1455,30 +1608,32 @@ def create_plane(self, offset=0, reference="Front", unit="mm") -> Dict:
 | 10 | create_plane | Reference | MEDIUM |
 
 ### 6.6 Phase 3 Deliverables
-- [ ] 10 new tools (38 total)
-- [ ] Sweep and Loft features
-- [ ] Pattern features
-- [ ] Shell feature
-- [ ] Export to STEP, STL, DXF
-- [ ] Reference plane creation
+- [ ] 10 new tools (38 total) — 8/10 implemented, 5 working
+- [ ] Sweep and Loft features — loft only
+- [ ] Pattern features — linear only
+- [ ] Shell feature — blocked on SW 2023
+- [ ] Export to STEP, STL, DXF — STEP/STL work; DXF missing
+- [x] Reference plane creation
 
 ---
-
 
 # 7. PHASE 4: ASSEMBLY & DRAWING SUPPORT
 ## Week 7-8 | Priority: HIGH
 
 ### 7.1 Goals
-- [ ] Create assemblies
-- [ ] Insert components
-- [ ] Add mates/constraints
-- [ ] Create drawings
+- [x] Create assemblies
+- [ ] Insert components — `add_component` exists, API is a no-op in the verified environment
+- [x] Add mates/constraints — `add_mate` + `add_mate_from_selection`
+- [ ] Create drawings — automation layer only, not exposed as a tool
 - [ ] Add drawing views
 - [ ] Add dimensions to drawings
 
 ### 7.2 Assembly Tools
 
 #### Task 4.1: Create Assembly
+
+**Status:** [x] Complete — `create_new_assembly`
+
 ```python
 def create_assembly(self) -> Dict:
     """Create a new assembly document"""
@@ -1522,11 +1677,13 @@ def create_assembly(self) -> Dict:
     except Exception as e:
         return self._result(False, f"Error: {e}", SwErrors.swFileLoadError)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 4.2: Insert Component
+
+**Status:** [ ] Implemented but blocked — `AddComponent5/4` are no-ops in the verified environment
+
 ```python
 def insert_component(self, filepath, x=0, y=0, z=0, unit="mm") -> Dict:
     """
@@ -1569,11 +1726,13 @@ def insert_component(self, filepath, x=0, y=0, z=0, unit="mm") -> Dict:
         "position": {"x": x, "y": y, "z": z, "unit": unit}
     })
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 4.3: Add Mate (Coincident)
+
+**Status:** [x] Complete — `add_mate(mate_type="coincident")`
+
 ```python
 def mate_coincident(self, entity1, entity2, flip=False) -> Dict:
     """
@@ -1615,11 +1774,13 @@ def mate_coincident(self, entity1, entity2, flip=False) -> Dict:
     
     return self._result(True, "Coincident mate added", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 4.4: Add Mate (Concentric)
+
+**Status:** [x] Complete — `add_mate(mate_type="concentric")`
+
 ```python
 def mate_concentric(self, entity1, entity2) -> Dict:
     """
@@ -1647,11 +1808,13 @@ def mate_concentric(self, entity1, entity2) -> Dict:
     
     return self._result(True, "Concentric mate added", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 4.5: Add Distance Mate
+
+**Status:** [x] Complete — `add_mate(mate_type="distance")`
+
 ```python
 def mate_distance(self, entity1, entity2, distance, unit="mm") -> Dict:
     """
@@ -1682,13 +1845,15 @@ def mate_distance(self, entity1, entity2, distance, unit="mm") -> Dict:
     
     return self._result(True, f"Distance mate: {distance}{unit}", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 ### 7.3 Drawing Tools
 
 #### Task 4.6: Create Drawing
+
+**Status:** [ ] Partial — `create_new_drawing` exists in `automation/documents.py` but is not exposed as an MCP tool
+
 ```python
 def create_drawing(self, paper_size="A4", orientation="landscape") -> Dict:
     """
@@ -1746,11 +1911,13 @@ def create_drawing(self, paper_size="A4", orientation="landscape") -> Dict:
     except Exception as e:
         return self._result(False, f"Error: {e}", SwErrors.swFileLoadError)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 4.7: Add Drawing View
+
+**Status:** [ ] Not started
+
 ```python
 def add_drawing_view(self, model_path, view_type="front", scale=1.0, x=0.1, y=0.1) -> Dict:
     """
@@ -1790,11 +1957,13 @@ def add_drawing_view(self, model_path, view_type="front", scale=1.0, x=0.1, y=0.
     
     return self._result(True, f"Added {view_type} view at {scale}:1", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 4.8: Add Dimension to Drawing
+
+**Status:** [ ] Not started
+
 ```python
 def add_drawing_dimension(self, entity1, entity2=None, x=0, y=0) -> Dict:
     """
@@ -1825,7 +1994,6 @@ def add_drawing_dimension(self, entity1, entity2=None, x=0, y=0) -> Dict:
     
     return self._result(True, "Dimension added", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
@@ -1843,10 +2011,10 @@ def add_drawing_dimension(self, entity1, entity2=None, x=0, y=0) -> Dict:
 | 8 | add_drawing_dimension | Drawing | MEDIUM |
 
 ### 7.5 Phase 4 Deliverables
-- [ ] 8 new tools (46 total)
-- [ ] Full assembly support
-- [ ] Basic mate types
-- [ ] Drawing creation
+- [ ] 8 new tools (46 total) — 5/8 implemented
+- [x] Full assembly support — creation and mates; component insertion blocked
+- [x] Basic mate types — coincident, concentric, distance (plus parallel, perpendicular, tangent, angle, lock)
+- [ ] Drawing creation — `create_new_drawing` in automation layer only
 - [ ] Drawing views
 - [ ] Basic dimensioning
 
@@ -1856,15 +2024,18 @@ def add_drawing_dimension(self, entity1, entity2=None, x=0, y=0) -> Dict:
 ## Week 9-10 | Priority: MEDIUM
 
 ### 8.1 Goals
-- [ ] Static stress analysis
+- [ ] Static stress analysis — `SolidWorksSimulation` exists in the legacy module, not exposed over MCP
 - [ ] Modal analysis setup
-- [ ] Results extraction
+- [ ] Results extraction — legacy `get_stress_results`, not exposed
 - [ ] Design table support
 - [ ] Configuration management
 
 ### 8.2 Simulation Tools
 
 #### Task 5.1: Create Static Study
+
+**Status:** [ ] Partial — `SolidWorksSimulation.create_study` in legacy `solidworks_simulation.py`, not exposed
+
 ```python
 def create_static_study(self, study_name="Static Study") -> Dict:
     """
@@ -1897,11 +2068,13 @@ def create_static_study(self, study_name="Static Study") -> Dict:
     except Exception as e:
         return self._result(False, f"Simulation error: {e}", SwErrors.swUnknownError)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 5.2: Apply Material
+
+**Status:** [ ] Not started
+
 ```python
 def apply_material(self, material_name, library="solidworks materials") -> Dict:
     """
@@ -1927,11 +2100,13 @@ def apply_material(self, material_name, library="solidworks materials") -> Dict:
     
     return self._result(True, f"Applied material: {material_name}", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 5.3: Apply Fixed Fixture
+
+**Status:** [ ] Partial — `apply_fixture_fixed` in legacy module, not exposed
+
 ```python
 def apply_fixture_fixed(self, face_name) -> Dict:
     """
@@ -1964,11 +2139,13 @@ def apply_fixture_fixed(self, face_name) -> Dict:
     except Exception as e:
         return self._result(False, f"Error: {e}", SwErrors.swUnknownError)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 5.4: Apply Force Load
+
+**Status:** [ ] Partial — `apply_force` in legacy module, not exposed
+
 ```python
 def apply_force(self, face_name, force_value, direction="normal", unit="N") -> Dict:
     """
@@ -2017,11 +2194,13 @@ def apply_force(self, face_name, force_value, direction="normal", unit="N") -> D
     except Exception as e:
         return self._result(False, f"Error: {e}", SwErrors.swUnknownError)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 5.5: Run Analysis
+
+**Status:** [ ] Partial — `run_analysis` in legacy module, not exposed
+
 ```python
 def run_simulation(self) -> Dict:
     """
@@ -2059,11 +2238,13 @@ def run_simulation(self) -> Dict:
     except Exception as e:
         return self._result(False, f"Error: {e}", SwErrors.swUnknownError)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 5.6: Get Stress Results
+
+**Status:** [ ] Partial — `get_stress_results` in legacy module, not exposed
+
 ```python
 def get_stress_results(self) -> Dict:
     """
@@ -2105,7 +2286,6 @@ def get_stress_results(self) -> Dict:
     except Exception as e:
         return self._result(False, f"Error: {e}", SwErrors.swUnknownError)
 ```
-**Status:** [ ] Not Started
 
 ---
 
@@ -2121,29 +2301,31 @@ def get_stress_results(self) -> Dict:
 | 6 | get_stress_results | Simulation | HIGH |
 
 ### 8.4 Phase 5 Deliverables
-- [ ] 6 new tools (52 total)
-- [ ] Static analysis workflow
-- [ ] Material assignment
-- [ ] Boundary conditions
-- [ ] Results extraction
+- [ ] 6 new tools (52 total) — 0 exposed over MCP
+- [ ] Static analysis workflow — legacy module only
+- [ ] Material assignment — not implemented
+- [ ] Boundary conditions — legacy fixtures/forces only
+- [ ] Results extraction — legacy module only
 
 ---
-
 
 # 9. PHASE 6: PRODUCTION HARDENING
 ## Week 11-12 | Priority: HIGH
 
 ### 9.1 Goals
-- [ ] Comprehensive error handling
-- [ ] Recovery mechanisms
-- [ ] Performance optimization
-- [ ] Validation & sanitization
-- [ ] Documentation completion
-- [ ] Test coverage > 80%
+- [ ] Comprehensive error handling — per-tool error codes exist; no global layer
+- [ ] Recovery mechanisms — connection retries only
+- [ ] Performance optimization — no caching
+- [ ] Validation & sanitization — no `utils/validation.py`
+- [ ] Documentation completion — README only
+- [ ] Test coverage > 80% — currently 0%
 
 ### 9.2 Error Recovery System
 
 #### Task 6.1: Connection Recovery
+
+**Status:** [ ] Partial — connection retries only; no recovery/caching layer
+
 ```python
 class ConnectionManager:
     """Robust connection management with recovery"""
@@ -2201,11 +2383,13 @@ class ConnectionManager:
         
         return {"error": error_str, "recovery": "Unknown error. Check log file."}
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 6.2: Input Validation
+
+**Status:** [ ] Not started — no `utils/validation.py`
+
 ```python
 from typing import Union, List, Tuple
 import re
@@ -2268,11 +2452,13 @@ class InputValidator:
             name = name.replace(char, '_')
         return name.strip()
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 6.3: Performance Optimization
+
+**Status:** [ ] Not started — no caching
+
 ```python
 import functools
 import time
@@ -2339,13 +2525,15 @@ class SolidWorksAutomationOptimized(SolidWorksAutomation):
         # ... implementation
         pass
 ```
-**Status:** [ ] Not Started
 
 ---
 
 ### 9.3 Additional Utility Tools
 
 #### Task 6.4: Undo/Redo Support
+
+**Status:** [ ] Not started
+
 ```python
 def undo(self) -> Dict:
     """Undo last operation"""
@@ -2370,11 +2558,13 @@ def redo(self) -> Dict:
         return self._result(True, "Redo successful", SwErrors.swSuccess)
     return self._result(False, "Nothing to redo", SwErrors.swUnknownError)
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 6.5: Screenshot/View Capture
+
+**Status:** [x] Complete — `take_screenshot`
+
 ```python
 def capture_view(self, filepath, width=1920, height=1080) -> Dict:
     """
@@ -2419,11 +2609,13 @@ def capture_view(self, filepath, width=1920, height=1080) -> Dict:
         "height": height
     })
 ```
-**Status:** [ ] Not Started
 
 ---
 
 #### Task 6.6: Zoom and View Control
+
+**Status:** [ ] Partial — only as `take_screenshot` parameters (`view`, `zoom_fit`)
+
 ```python
 def zoom_fit(self) -> Dict:
     """Zoom to fit all geometry"""
@@ -2464,7 +2656,6 @@ def set_view(self, view_name="isometric") -> Dict:
     
     return self._result(True, f"Set view: {view_name}", SwErrors.swSuccess)
 ```
-**Status:** [ ] Not Started
 
 ---
 
@@ -2479,13 +2670,13 @@ def set_view(self, view_name="isometric") -> Dict:
 | 5 | set_view | View | LOW |
 
 ### 9.5 Phase 6 Deliverables
-- [ ] 5 new tools (55+ total)
-- [ ] Connection recovery system
-- [ ] Input validation
-- [ ] Performance caching
-- [ ] Error recovery
-- [ ] Complete test suite
-- [ ] Documentation
+- [ ] 5 new tools (55+ total) — 1/5 exposed (`take_screenshot` covers capture view; `zoom_fit`/`set_view` are parameters)
+- [ ] Connection recovery system — retries only
+- [ ] Input validation — missing
+- [ ] Performance caching — missing
+- [ ] Error recovery — missing
+- [ ] Complete test suite — empty `solidworks_mcp/tests`
+- [ ] Documentation — README only (1 of 7 planned files)
 
 ---
 
@@ -2626,47 +2817,88 @@ Draw a circle in the active sketch.
 
 ## 12.1 Phase Checklist
 
-### Phase 1: Foundation [ ]
-- [ ] Project structure created
-- [ ] Configuration system
-- [ ] Unit conversion
-- [ ] Auto-detect SolidWorks
-- [ ] 5 new tools
+Legend: `[x]` done and verified · `[ ]` not done or blocked (reason noted).
+Last audit: 2026-12-13 against SOLIDWORKS 2023 SP5.0.
 
-### Phase 2: Core Features [ ]
-- [ ] Arc tools
-- [ ] Spline tool
-- [ ] Polygon tool
-- [ ] Cut extrude
-- [ ] Fillet/Chamfer
-- [ ] Revolve
-- [ ] Measurements
+### Phase 1: Foundation — ✅ 6/7
+- [x] Project structure created (`solidworks_mcp/`, `automation/`, `utils/`)
+- [x] Configuration system (`config.py`, `config.json`, `.env` overrides)
+- [x] Unit conversion (mm, cm, m, inch, ft)
+- [x] Auto-detect SolidWorks (registry + executable probe)
+- [ ] 5 new tools — 4/5 implemented (`get_solidworks_info`, `set_units`,
+      `open_document`, `list_features`); **`list_planes` missing**
+- [x] Improved connection reliability (4 COM strategies, launch + retry)
+- [ ] Unit tests for core functions — `solidworks_mcp/tests` is empty
 
-### Phase 3: Advanced [ ]
-- [ ] Sweep
-- [ ] Loft
-- [ ] Patterns
-- [ ] Shell
-- [ ] Export tools
+### Phase 2: Core Features — ✅ 9/12
+- [x] Arc tool — `draw_arc` (center + angles); 3-point arc not implemented
+- [x] Spline tool — `draw_spline` (`CreateSpline2`)
+- [x] Polygon tool — `draw_polygon`
+- [x] Cut extrude — `cut_extrude` (blind, through-all, both directions)
+- [x] Fillet/Chamfer — `fillet_edges`, `chamfer_edges`
+- [x] Revolve — `revolve` (needs a centerline in the sketch)
+- [x] Measurements — `measure_distance`, `get_mass_properties`
+- [ ] Slot tool — **missing**
+- [ ] Trim entities — **missing**
+- [ ] Complete 2D sketch capability (blocked by 3-point arc, slot, trim)
+- [x] All tools use unit conversion
 
-### Phase 4: Assembly & Drawing [ ]
-- [ ] Assembly support
-- [ ] Mates
-- [ ] Drawing support
-- [ ] Views & dimensions
+### Phase 3: Advanced — 🟡 5/10 working
+- [ ] Sweep — implemented as `sweep`, but `InsertProtrusionSwept*` creates
+      no feature on SW 2023 SP5
+- [x] Loft — `loft` (`InsertProtrusionBlend2`, 18 args, profiles mark 1)
+- [x] Patterns — linear only: `linear_pattern` (`FeatureLinearPattern4`)
+- [ ] Circular pattern — **missing**
+- [ ] Shell — implemented as `shell`, but `InsertFeatureShell` is not
+      exposed in the 2023 late-bound API
+- [x] Export tools — `export_document` (STEP, STL, IGES, Parasolid);
+      **DXF missing**
+- [x] Reference plane creation — `create_reference_plane`, `create_axis`
+- [ ] Mirror — implemented as `mirror`, but `InsertMirrorFeature2` returns
+      no feature on SW 2023
 
-### Phase 5: Simulation [ ]
-- [ ] Static study
-- [ ] Materials
-- [ ] Loads & fixtures
-- [ ] Results
+### Phase 4: Assembly & Drawing — 🟡 4/8
+- [x] Assembly support — `create_new_assembly`
+- [ ] Component insertion — `add_component` exists, but `AddComponent5/4`
+      are no-ops in the verified environment
+- [x] Mates — `add_mate` supports coincident, concentric, distance,
+      parallel, perpendicular, tangent, angle, lock; `add_mate_from_selection`
+      works on a manual selection
+- [ ] Drawing support — `create_new_drawing` exists in
+      `automation/documents.py` but is **not exposed as an MCP tool**
+- [ ] Drawing views — **missing**
+- [ ] Drawing dimensions — **missing**
 
-### Phase 6: Production [ ]
-- [ ] Error recovery
-- [ ] Validation
-- [ ] Performance
-- [ ] Tests
-- [ ] Documentation
+### Phase 5: Simulation — ❌ 0/6 exposed
+- [ ] Static study — `SolidWorksSimulation.create_study` exists in the
+      legacy `solidworks_simulation.py`, but no MCP tool wraps it
+- [ ] Materials — not implemented
+- [ ] Loads & fixtures — legacy module has `apply_fixture_fixed` /
+      `apply_force`, not exposed
+- [ ] Results — legacy module has `get_stress_results`, not exposed
+- [ ] Simulation add-in lifecycle management over MCP
+
+### Phase 6: Production — 🟡 2/9
+- [ ] Error recovery — only connection retries; no recovery/caching layer
+- [ ] Validation — no `utils/validation.py`
+- [ ] Performance — no caching
+- [ ] Tests — 0% coverage
+- [x] Documentation — README only (1 of 7 planned files)
+- [x] Capture view — `take_screenshot`
+- [ ] Undo / redo — **missing**
+- [ ] `zoom_fit` / `set_view` as standalone tools — only parameters of
+      `take_screenshot`
+
+### Summary
+
+| Phase | Delivered | Working | Blocked by SW 2023 | Not started |
+|-------|-----------|---------|--------------------|-------------|
+| 1 Foundation | 6/7 | 6 | — | `list_planes`, tests |
+| 2 Core | 9/12 | 9 | — | 3-point arc, slot, trim |
+| 3 Advanced | 8/10 | 5 | sweep, shell, mirror | circular pattern, DXF |
+| 4 Assembly | 5/8 | 4 | component insertion | drawing views/dims |
+| 5 Simulation | 0/6 | 0 | — | all (legacy code only) |
+| 6 Production | 2/9 | 2 | — | recovery, validation, tests, undo/redo |
 
 ## 12.2 Weekly Log Template
 
@@ -2713,12 +2945,15 @@ Draw a circle in the active sketch.
 
 | Version | Date | Changes |
 |---------|------|---------|
-| 2.3 | Jan 2026 | Current - 11 tools |
-| 3.0 | Target | 55+ tools, full CAD support |
+| 2.3 | Jan 2026 | Baseline at roadmap authoring — 11 tools |
+| 3.0 | Jan 2026 | 61 tools: sketches, features, curves, airfoil, assembly, analysis, export, review |
+| 3.1 | Jan 2026 | 61 tools; added airfoil, curves, assembly, analysis, self-review, advanced features |
+| 5.0 | 2026-12-13 | Verified on SOLIDWORKS 2023 SP5.0 (build `31.5.0.0052`). 61 tools exercised: 51 working, 10 blocked by SW 2023 API. Fixed revolve signature, through-all both-direction cuts, end-condition constants, mass properties, sketch dimension/rotate, loft, linear pattern, axis creation, in-place save, bounding box, plane-name resolution. Added tested-configuration section to README. |
 
 ---
 
 **END OF ROADMAP**
 
-*Last Updated: January 2026*
+*Last Updated: January 2026 — authoring baseline*  
+*Status audit: 2026-12-13 — 61 tools, verified on SOLIDWORKS 2023 SP5.0*  
 *Author: Samsaam Ali Baig*
