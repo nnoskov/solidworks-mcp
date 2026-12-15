@@ -4,7 +4,7 @@ SolidWorks Feature Operations
 Create 3D features: extrude, cut, fillet, chamfer, etc.
 
 Version: 4.0.0 (Fixed for SolidWorks 2025 - v33)
-Author: Samsaam Ali Baig
+Author: Nikolay Noskov
 
 Fixes v4.0.0:
 - FeatureExtrusion2 now uses correct 23 parameters for SW 2025

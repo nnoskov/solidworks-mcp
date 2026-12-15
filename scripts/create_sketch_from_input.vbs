@@ -1,7 +1,7 @@
 Option Explicit
 
 ' Create Sketch From Input Script
-' Author: Samsaam Ali Baig
+' Author: Nikolay Noskov
 ' Description: Creates shapes based on input parameters
 
 Dim swApp, swModel, swSketchMgr

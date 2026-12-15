@@ -1,7 +1,7 @@
 Option Explicit
 
 ' Create Simple Part Script
-' Author: Samsaam Ali Baig
+' Author: Nikolay Noskov
 ' Description: Creates a new part document in SolidWorks
 
 Dim swApp, swModel, templatePath

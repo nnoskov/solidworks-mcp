@@ -3,7 +3,8 @@ SolidWorks MCP Server
 ---------------------
 Main MCP server entry point with all tools.
 
-Version: 3.1.0 (Enhanced for BWB aircraft modeling)
+Version: 3.2.0 (Enhanced for BWB aircraft modeling + assembly inspection)
+Author: Nikolay Noskov
 Original Author: Samsaam Ali Baig
 Enhanced by: XD4REAL with 14 additional tools for advanced modeling
 Developed with: DeepSeek V4.1 Flash
@@ -16,6 +17,11 @@ Fixes v4.0.0:
 - cut_extrude: proper sketch handling
 - NEW: close_sketch tool
 - NEW: get_sketch_status tool for diagnostics
+
+v3.2.0:
+- NEW: assembly inspection tools (summary, component tree/search, file audit,
+  bbox overlap screening, custom properties)
+- FIXED: list_mates now walks MateGroup sub-features and returns real mates
 """
 
 import io
@@ -834,10 +840,224 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name="list_mates",
-            description="List all mates in the active assembly. Verifies mate types and helps debug assembly constraint issues.",
+            description="List all mates in the active assembly. Walks MateGroup sub-features (so the actual mate count is returned, not just the group) and can include the referenced component entities.",
             inputSchema={
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "include_entities": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Also return the component(s) referenced by each mate (slower on large mate sets)"
+                    }
+                },
+                "required": []
+            }
+        ),
+
+        # ====================================================================
+        # ASSEMBLY INSPECTION TOOLS v7.0 — read-only large-model analysis
+        # ====================================================================
+
+        Tool(
+            name="get_document_properties",
+            description="Read custom properties (Обозначение, Наименование, Разработал, etc.) of the active document or one of its configurations.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "configuration": {
+                        "type": "string",
+                        "default": "",
+                        "description": "Configuration name; empty = document/default property set"
+                    }
+                },
+                "required": []
+            }
+        ),
+        Tool(
+            name="get_assembly_summary",
+            description="【ASSEMBLY AUDIT】One-call overview of the active assembly: component counts by suppression state, top-level component types, unique file count, world-space bounding box (union of top-level component boxes), mate summary, top-level feature counts and custom properties. Use scope='top' for a fast top-level-only summary.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "scope": {
+                        "type": "string",
+                        "enum": ["all", "top"],
+                        "default": "all",
+                        "description": "all = walk the full component tree (includes suppressed components and unique-file stats); top = GetComponents(True) only"
+                    },
+                    "unit": {
+                        "type": "string",
+                        "description": "Display unit for bounding boxes: mm, m, cm, inch, ft (default: configured unit)"
+                    },
+                    "include_properties": {
+                        "type": "boolean",
+                        "default": True,
+                        "description": "Include document custom properties"
+                    }
+                },
+                "required": []
+            }
+        ),
+        Tool(
+            name="get_component_tree",
+            description="List the component tree of the active assembly (flattened, with depth/parent), suppression state, child count and optionally world-space bounding boxes. Supports name filtering and state filtering. Uses the full component list from SolidWorks, so suppressed components are included unless filtered out.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "max_depth": {
+                        "type": "integer",
+                        "default": 2,
+                        "minimum": 0,
+                        "description": "Maximum component depth (0 = top-level only)"
+                    },
+                    "name_contains": {
+                        "type": "string",
+                        "default": "",
+                        "description": "Case-insensitive substring filter on component name or file name"
+                    },
+                    "state": {
+                        "type": "string",
+                        "default": "all",
+                        "description": "all, active (not suppressed), suppressed, lightweight, resolved/fully_resolved"
+                    },
+                    "include_boxes": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Compute world-space bounding boxes for returned components (suppressed components get null)"
+                    },
+                    "include_paths": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Include full file paths in rows"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "default": 200,
+                        "minimum": 1,
+                        "description": "Maximum number of rows to return"
+                    },
+                    "unit": {
+                        "type": "string",
+                        "description": "Display unit for boxes (default: configured unit)"
+                    }
+                },
+                "required": []
+            }
+        ),
+        Tool(
+            name="find_components",
+            description="Search components of the active assembly by case-insensitive substring of the component instance name or file name. Useful for locating all instances (e.g. 'Лоток', 'SBI45', 'Колонна'). Optionally returns bounding boxes.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Substring to search for in component name or file name"
+                    },
+                    "state": {
+                        "type": "string",
+                        "default": "all",
+                        "description": "all, active, suppressed, lightweight, resolved/fully_resolved"
+                    },
+                    "scope": {
+                        "type": "string",
+                        "enum": ["all", "top"],
+                        "default": "all",
+                        "description": "all = search nested components too; top = top-level components only (faster)"
+                    },
+                    "include_boxes": {
+                        "type": "boolean",
+                        "default": True,
+                        "description": "Return world-space bounding boxes for matches"
+                    },
+                    "include_paths": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Include full file paths in results"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "default": 100,
+                        "minimum": 1,
+                        "description": "Maximum number of matches to return"
+                    },
+                    "unit": {
+                        "type": "string",
+                        "description": "Display unit for boxes (default: configured unit)"
+                    }
+                },
+                "required": ["query"]
+            }
+        ),
+        Tool(
+            name="get_assembly_files",
+            description="Audit files referenced by the active assembly: unique referenced files, instances / active instances per file, missing files, and files in the model directory that are not referenced by the assembly (cleanup helper).",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "include_file_counts": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Include the per-file instance counts list (sorted by instance count)"
+                    },
+                    "include_unused_files": {
+                        "type": "boolean",
+                        "default": True,
+                        "description": "List SLDPRT/SLDASM/SLDDRW files on disk that are not referenced by the assembly"
+                    },
+                    "check_disk": {
+                        "type": "boolean",
+                        "default": True,
+                        "description": "Check file existence and scan the model directory"
+                    },
+                    "recursive": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Scan subdirectories of the model directory when looking for unused files"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "default": 200,
+                        "minimum": 1,
+                        "description": "Max files returned when include_file_counts=true"
+                    }
+                },
+                "required": []
+            }
+        ),
+        Tool(
+            name="find_bbox_overlaps",
+            description="Fast approximate collision screening: find pairs of active components whose world-space bounding boxes overlap. Use focus to restrict to pairs involving a component name/file substring (e.g. 'JK50'). Bounding-box overlaps are approximate — confirm reported pairs with interference_check. Parent/child component pairs are skipped.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "scope": {
+                        "type": "string",
+                        "enum": ["top", "all"],
+                        "default": "top",
+                        "description": "top = top-level components (recommended/fast); all = every component in the assembly"
+                    },
+                    "focus": {
+                        "type": "string",
+                        "default": "",
+                        "description": "Optional substring; only report pairs where at least one component name/file contains it"
+                    },
+                    "min_overlap": {
+                        "type": "number",
+                        "default": 0.0,
+                        "description": "Minimum overlap in all three axes (in the selected unit) to report a pair"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "default": 50,
+                        "minimum": 1,
+                        "description": "Maximum number of overlap pairs to return"
+                    },
+                    "unit": {
+                        "type": "string",
+                        "description": "Display unit for overlap sizes and min_overlap (default: configured unit)"
+                    }
+                },
                 "required": []
             }
         ),
@@ -1246,7 +1466,57 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                 arguments.get("component_keyword"))
 
         elif name == "list_mates":
-            result = _list_mates_handler()
+            result = _list_mates_handler(arguments.get("include_entities", False))
+
+        # ====================================================================
+        # ASSEMBLY INSPECTION TOOLS v7.0
+        # ====================================================================
+
+        elif name == "get_document_properties":
+            result = sw_automation.get_document_properties(
+                arguments.get("configuration", ""))
+
+        elif name == "get_assembly_summary":
+            result = sw_automation.get_assembly_summary(
+                arguments.get("scope", "all"),
+                arguments.get("unit"),
+                arguments.get("include_properties", True))
+
+        elif name == "get_component_tree":
+            result = sw_automation.get_component_tree(
+                arguments.get("max_depth", 2),
+                arguments.get("name_contains", ""),
+                arguments.get("state", "all"),
+                arguments.get("include_boxes", False),
+                arguments.get("include_paths", False),
+                arguments.get("limit", 200),
+                arguments.get("unit"))
+
+        elif name == "find_components":
+            result = sw_automation.find_components(
+                arguments.get("query", ""),
+                arguments.get("state", "all"),
+                arguments.get("scope", "all"),
+                arguments.get("include_boxes", True),
+                arguments.get("include_paths", False),
+                arguments.get("limit", 100),
+                arguments.get("unit"))
+
+        elif name == "get_assembly_files":
+            result = sw_automation.get_assembly_files(
+                arguments.get("include_file_counts", False),
+                arguments.get("include_unused_files", True),
+                arguments.get("check_disk", True),
+                arguments.get("recursive", False),
+                arguments.get("limit", 200))
+
+        elif name == "find_bbox_overlaps":
+            result = sw_automation.find_bbox_overlaps(
+                arguments.get("scope", "top"),
+                arguments.get("focus", ""),
+                arguments.get("min_overlap", 0.0),
+                arguments.get("limit", 50),
+                arguments.get("unit"))
 
         else:
             result = sw_automation._result(False, f"Unknown tool: {name}", SwErrors.swUnknownError)
@@ -1591,82 +1861,9 @@ def _get_sketch_status_handler() -> Dict:
 # NEW: list_mates handler (P1)
 # ============================================================================
 
-def _list_mates_handler() -> Dict:
-    """
-    List all mates in the active assembly with type and status info.
-    Walk through MateGroup features to find all mate types.
-    """
-    try:
-        doc, err = sw_automation.get_active_doc()
-        if err:
-            return err
-
-        if sw_automation._get_doc_type(doc) != 2:
-            return sw_automation._result(False,
-                "list_mates requires an active assembly document.",
-                SwErrors.swInvalidInput)
-
-        mates = []
-        # Walk feature tree looking for mate-related features
-        try:
-            feat = doc.FirstFeature
-            while feat:
-                try:
-                    feat_type = com_get(feat, "GetTypeName2")
-
-                    # Mate-related feature types
-                    mate_types = [
-                        "MateGroup", "MateFolder",
-                        "MateCoincident", "MateConcentric", "MateParallel",
-                        "MatePerpendicular", "MateTangent",
-                        "MateDistance", "MateAngle", "MateGearDim",
-                        "MateLock", "MateWidth", "MateSymmetric",
-                        "MateLinearCoupler", "MateLimit",
-                    ]
-
-                    if any(t in str(feat_type) for t in mate_types):
-                        mate_info = {
-                            "name": feat.Name,
-                            "type": feat_type,
-                        }
-                        # Try to get mate status
-                        try:
-                            suppressed = com_get(feat, "IsSuppressed", False)
-                            mate_info["suppressed"] = bool(suppressed)
-                        except:
-                            pass
-                        mates.append(mate_info)
-
-                except Exception:
-                    pass
-
-                feat = sw_automation._next_feature(feat)
-                if feat is None:
-                    break
-        except Exception:
-            pass
-
-        # Count by type
-        type_counts = {}
-        for m in mates:
-            t = m.get("type", "Unknown")
-            type_counts[t] = type_counts.get(t, 0) + 1
-
-        return sw_automation._result(
-            True,
-            f"{len(mates)} mate features found. "
-            f"Types: {json.dumps(type_counts)}",
-            SwErrors.swSuccess,
-            {
-                "mate_count": len(mates),
-                "mate_types": type_counts,
-                "mates": mates,
-            }
-        )
-
-    except Exception as e:
-        logger.error(f"List mates error: {e}\n{traceback.format_exc()}")
-        return sw_automation._result(False, f"Error: {e}", SwErrors.swUnknownError)
+def _list_mates_handler(include_entities: bool = False) -> Dict:
+    """Backward-compatible handler; delegates to the inspection mixin."""
+    return sw_automation.list_mates(include_entities=include_entities)
 
 
 # ============================================================================

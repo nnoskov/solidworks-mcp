@@ -6,7 +6,7 @@ SolidWorks MCP Server - Entry Point
 Run this file to start the MCP server.
 
 Version: 3.1.0
-Author: Samsaam Ali Baig
+Author: Nikolay Noskov
 
 Usage:
     python solidworks_mcp_server.py

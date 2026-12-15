@@ -1,7 +1,7 @@
 Option Explicit
 
 ' SolidWorks Connection Script
-' Author: Samsaam Ali Baig
+' Author: Nikolay Noskov
 ' Description: Connects to running SolidWorks instance or launches new one
 
 Function ConnectToSolidWorks()

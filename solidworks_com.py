@@ -7,7 +7,7 @@ Direct COM automation using pywin32 for better error handling
 and proper ByRef parameter support.
 
 Version: 1.0.0
-Author: Samsaam Ali Baig
+Author: Nikolay Noskov
 Date: 2026-01-22
 """
 

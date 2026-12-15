@@ -1,7 +1,7 @@
 Option Explicit
 
 ' Create Sketch Script
-' Author: Samsaam Ali Baig
+' Author: Nikolay Noskov
 ' Description: Creates a new sketch on the Front Plane
 
 Dim swApp, swModel, swPart

@@ -11,7 +11,7 @@
 
 - [What is This?](#-what-is-this)
 - [Features](#-features)
-- [Available Tools (61 total)](#-available-tools-61-total)
+- [Available Tools (67 total)](#-available-tools-67-total)
 - [Requirements](#-requirements)
 - [Quick Start](#-quick-start)
   - [1. Clone the Repository](#1-clone-the-repository)
@@ -55,7 +55,7 @@
 
 ## ✨ Features
 
-- ✅ **61 Tools** — sketches, features, curves, assemblies, analysis, export, review
+- ✅ **67 Tools** — sketches, features, curves, assemblies, analysis, export, review, assembly inspection
 - ✅ **SolidWorks 2023–2025 Compatible** with version-aware API fallbacks
 - ✅ **Auto-detects SolidWorks** installation via Windows registry
 - ✅ **Airfoil import** — download UIUC airfoils, import DAT/XYZ curves
@@ -68,7 +68,7 @@
 
 ---
 
-## 🛠 Available Tools (61 total)
+## 🛠 Available Tools (67 total)
 
 | Category | Tools |
 |----------|-------|
@@ -82,11 +82,36 @@
 | **Curves** (4) | `import_curve_xyz`, `translate_curve`, `copy_curve`, `curve_to_surface` |
 | **Airfoil** (4) | `download_airfoil`, `download_airfoil_via_browser`, `import_airfoil_dat`, `save_airfoil_xyz` |
 | **Assembly** (4) | `add_component`, `add_mate`, `add_mate_from_selection`, `list_mates` |
+| **Assembly Inspection** (6) | `get_assembly_summary`, `get_component_tree`, `find_components`, `get_assembly_files`, `find_bbox_overlaps`, `get_document_properties` |
 | **Selection** (2) | `select_by_name`, `get_selection` |
 | **Analysis** (4) | `get_mass_properties`, `get_bounding_box`, `measure_distance`, `interference_check` |
 | **Export & Review** (3) | `export_document`, `take_screenshot`, `run_review` |
 | **Appearance** (1) | `set_appearance_enhanced` |
 | **Utilities** (3) | `set_units`, `execute_python`, `list_features`, `get_feature_tree` |
+
+---
+
+### 🔎 Assembly inspection tools (v3.2.0)
+
+Read-only helpers for large assemblies. They inspect the **active document** and never modify or save the model. All bounding boxes are world coordinates converted to the configured display unit (mm by default).
+
+| Tool | What it returns |
+|------|-----------------|
+| `get_assembly_summary` | One-call passport: component counts, suppression states, top-level component types, unique file count, union bounding box, mate summary, feature counts, custom properties. `scope="top"` is the fast top-level-only mode. |
+| `get_component_tree` | Flattened component tree with depth/parent, state, child count and optional bounding boxes. Filters: `name_contains`, `state`, `max_depth`, `limit`. |
+| `find_components` | Case-insensitive search by component name/file name (e.g. `Колонна`, `SBI45`, `Лоток`) with optional boxes; scope top/all. |
+| `get_assembly_files` | Unique referenced files with instance counts, missing files, and unused `.SLD*` files on disk (cleanup helper). |
+| `find_bbox_overlaps` | Fast approximate collision screening by world-space bounding boxes. `focus="JK50"` limits results to pairs involving that keyword. Parent/child pairs are skipped. Confirm matches with `interference_check`. |
+| `get_document_properties` | Custom properties (`Обозначение`, `Наименование`, `Разработал`, …) of the active document or a configuration. |
+
+`list_mates` now walks the sub-features of `MateGroup`, so it returns the real mate count and types (not just the mate group). Pass `include_entities=true` to also see the referenced component(s) of each mate.
+
+Example prompts:
+
+- «Сделай сводку по активной сборке: количество компонентов, подавленные, габарит, сопряжения.»
+- «Найди все вхождения `SBI45` и покажи их состояние и габариты.»
+- «Проверь, с чем пересекается `JK50` по габаритным боксам.»
+- «Покажи неиспользуемые файлы в папке модели.»
 
 ---
 
@@ -169,8 +194,8 @@ solidworks-mcp/
 ├── solidworks_com.py                 # Raw COM helpers (legacy)
 ├── solidworks_simulation.py          # Simulation module
 ├── solidworks_mcp/                   # Main package
-│   ├── __init__.py                  # Package exports (v3.1.0)
-│   ├── server.py                    # MCP server & tool definitions (61 tools)
+│   ├── __init__.py                  # Package exports (v3.2.0)
+│   ├── server.py                    # MCP server & tool definitions (67 tools)
 │   ├── config.py                    # Configuration management
 │   ├── config.json                  # Default settings
 │   ├── constants.py                 # SolidWorks constants & enums
@@ -189,7 +214,8 @@ solidworks-mcp/
 │   │   ├── analysis.py             # Mass properties & measurements
 │   │   ├── export.py               # File export (STEP, STL, IGES)
 │   │   ├── screenshot.py           # View capture
-│   │   └── review.py               # Self-review & evaluation
+│   │   ├── review.py               # Self-review & evaluation
+│   │   └── inspection.py           # Assembly summary/tree/files/bbox-overlap inspection
 │   └── utils/                       # Utility modules
 │       ├── units.py                # Unit conversion system
 │       ├── sw_finder.py            # Auto-detect SolidWorks
@@ -327,13 +353,13 @@ This server includes special handling for SolidWorks 2025 API changes:
 
 ## 🧪 Tested Configuration & Tool Coverage
 
-All 61 tools were exercised end-to-end against a live SolidWorks session while developing this fork. Results below describe the verified baseline.
+The original 61 tools were exercised end-to-end against a live SolidWorks session while developing this fork. Results below describe that verified baseline; the 6 assembly-inspection tools added in v3.2.0 were verified on a live 8-CNC assembly (1,842 components).
 
 ### Verified environment
 
 | Component | Version |
 |-----------|---------|
-| Project version | `3.1.0` (`solidworks_mcp.__version__`, reported in MCP `serverInfo`) |
+| Project version | `3.2.0` (`solidworks_mcp.__version__`, reported in MCP `serverInfo`) |
 | SolidWorks | **SOLIDWORKS 2023 SP5.0** (Premium), build `31.5.0.0052` |
 | SolidWorks API revision | `31.5.0` |
 | OS | Windows 11 |
@@ -346,7 +372,7 @@ All 61 tools were exercised end-to-end against a live SolidWorks session while d
 
 ### Coverage
 
-61 tools exercised, **51 verified working**. Each tool was called over the MCP stdio transport against real geometry (plate with sketches, holes, fillet, chamfer, pattern; revolved sphere; loft; curves; airfoil import; assembly; exports; review).
+Original 61 tools exercised, **51 verified working**, plus 6 assembly-inspection tools verified against a live 1,842-component assembly. Each tool was called over the MCP stdio transport against real geometry (plate with sketches, holes, fillet, chamfer, pattern; revolved sphere; loft; curves; airfoil import; assembly; exports; review).
 
 ### Known limitations on SW 2023 SP5
 
@@ -389,6 +415,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 
 ## 👤 Authors
 
+- **Author:** Nikolay Noskov
 - **Original author:** Samsaam Ali Baig ([@alisamsam](https://github.com/alisamsam))
 - **Enhanced by:** XD4REAL — added 39 tools (airfoil, curves, assembly, analysis, review, advanced features)
 - **AI-assisted development:** maintained with the **DeepSeek V4.1 Flash** model

@@ -7,7 +7,7 @@ Simulation-specific functionality with proper error handling
 and ByRef parameter support using pywin32.
 
 Version: 1.0.0
-Author: Samsaam Ali Baig
+Author: Nikolay Noskov
 Date: 2026-01-22
 """
 

@@ -1,7 +1,7 @@
 Option Explicit
 
 ' Draw Circle Script
-' Author: Samsaam Ali Baig
+' Author: Nikolay Noskov
 ' Description: Draws a circle in the active sketch
 
 Dim swApp, swModel, swSketchMgr

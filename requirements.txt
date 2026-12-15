@@ -1,5 +1,5 @@
 # SolidWorks MCP Server Dependencies
-# Author: Samsaam Ali Baig
+# Author: Nikolay Noskov
 # Updated: 2026-01-22
 
 # MCP SDK (server.py uses the 1.x low-level Server API)

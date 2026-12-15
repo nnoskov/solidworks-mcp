@@ -29,6 +29,7 @@ from .selection import SelectionOperations
 from .screenshot import ScreenshotOperations
 from .export import ExportOperations
 from .review import ReviewOperations
+from .inspection import InspectionOperations
 
 
 class SolidWorksAutomation(_BaseAutomation, DocumentOperations,
@@ -43,7 +44,8 @@ class SolidWorksAutomation(_BaseAutomation, DocumentOperations,
                            SelectionOperations,
                            ScreenshotOperations,
                            ExportOperations,
-                           ReviewOperations):
+                           ReviewOperations,
+                           InspectionOperations):
     """
     Enhanced SolidWorks automation class.
 
@@ -61,6 +63,7 @@ class SolidWorksAutomation(_BaseAutomation, DocumentOperations,
     - Curves: XYZ file import, composite curves (smooth spline via "Insert Curve Through XYZ")
     - Export: Multi-format export (STEP, STL, IGES, Parasolid)
     - Review: Multi-view BMP previews and structured JSON review report
+    - Inspection: Assembly summary, component tree/search, file audit, bbox overlaps, mates
 
     Example:
         sw = SolidWorksAutomation()
@@ -91,4 +94,5 @@ __all__ = [
     "ScreenshotOperations",
     "ExportOperations",
     "ReviewOperations",
+    "InspectionOperations",
 ]

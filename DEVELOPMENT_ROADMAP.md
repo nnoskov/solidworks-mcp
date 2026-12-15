@@ -2,11 +2,12 @@
 ## Building the Most Robust SolidWorks MCP Server
 
 **Project:** SolidWorks MCP Server  
+**Author:** Nikolay Noskov  
 **Original author:** Samsaam Ali Baig  
 **Start Date:** January 2026  
-**Target:** Production-Ready v3.1  
-**Current version:** `3.1.0` (`solidworks_mcp.__version__`)
-**Status updated:** 2026-12-13 — 61 tools implemented, verified on
+**Target:** Production-Ready v3.2  
+**Current version:** `3.2.0` (`solidworks_mcp.__version__`)
+**Status updated:** 2026-12-16 — 67 tools implemented, verified on
 [nnoskov/solidworks-mcp](https://github.com/nnoskov/solidworks-mcp) with
 **SOLIDWORKS 2023 SP5.0** (build `31.5.0.0052`)
 
@@ -37,7 +38,7 @@
 Create the most comprehensive, reliable, and user-friendly MCP server for SolidWorks automation that enables AI assistants to perform complex CAD operations through natural language commands.
 
 ## 1.2 Success Criteria
-- [x] 50+ automation tools covering all major SolidWorks operations — 61 tools
+- [x] 50+ automation tools covering all major SolidWorks operations — 67 tools
 - [ ] 99% connection reliability
 - [ ] Support for Parts, Assemblies, and Drawings — drawings not exposed yet
 - [ ] Simulation integration — legacy code only, no MCP tools
@@ -125,7 +126,7 @@ session, not estimated.
 | Component | Version |
 |-----------|---------|
 | Repository | [nnoskov/solidworks-mcp](https://github.com/nnoskov/solidworks-mcp) |
-| Project version | `3.1.0` (`solidworks_mcp.__version__`, reported in MCP `serverInfo`) |
+| Project version | `3.2.0` (`solidworks_mcp.__version__`, reported in MCP `serverInfo`) |
 | SolidWorks | SOLIDWORKS 2023 SP5.0 (Premium), build `31.5.0.0052` |
 | SolidWorks API revision | `31.5.0` |
 | Python | 3.12 |
@@ -137,19 +138,23 @@ session, not estimated.
 
 | Metric | Value |
 |--------|-------|
-| Python files | 25 |
-| Python lines | ~8 520 |
-| `server.py` | ~1 690 lines |
-| Automation modules | 16 |
-| MCP tools | **61** |
+| Python files | 26 |
+| Python lines | ~9 550 |
+| `server.py` | ~1 790 lines |
+| Automation modules | 17 |
+| MCP tools | **67** |
 | Test coverage | 0% (`solidworks_mcp/tests` is empty) |
 
 ### Tool inventory and verification status
 
-61 tools exercised over the MCP stdio transport against real geometry
+61 original tools exercised over the MCP stdio transport against real geometry
 (sketches, holes, fillet, chamfer, linear pattern, revolved sphere, loft,
 curves, airfoil import, assembly, exports, self-review):
 **51 working, 10 blocked by SolidWorks 2023 API limits.**
+
+Six assembly-inspection tools were added in v3.2.0 and verified against a live
+1,842-component 8-CNC assembly (summary, component tree, search, file audit,
+bounding-box overlap screening, document properties).
 
 | Category | Tools | Status |
 |----------|-------|--------|
@@ -168,6 +173,7 @@ curves, airfoil import, assembly, exports, self-review):
 | Export & review (3) | `export_document`, `take_screenshot`, `run_review` | ✅ all working |
 | Appearance (1) | `set_appearance_enhanced` | ✅ working |
 | Utilities (4) | `set_units`, `execute_python`, `list_features`, `get_feature_tree` | ✅ all working |
+| Assembly inspection (6) | `get_assembly_summary`, `get_component_tree`, `find_components`, `get_assembly_files`, `find_bbox_overlaps`, `get_document_properties` | ✅ verified on live 1,842-component assembly (v3.2.0) |
 
 ### Tools implemented beyond the original plan
 
@@ -186,6 +192,9 @@ The v2.3 plan did not cover these, but they are implemented and verified:
   `create_sketch_on_face`
 - Feature modifiers: `draft`, `linear_pattern`, `mirror`
 - `execute_python` with stdout/stderr capture
+- Assembly inspection (v3.2.0): `get_assembly_summary`, `get_component_tree`,
+  `find_components`, `get_assembly_files`, `find_bbox_overlaps`,
+  `get_document_properties`
 
 ### Known limitations on SW 2023 SP5
 
@@ -243,6 +252,7 @@ verified coverage report.
 | Phase 5 | +6 | 52 | Simulation |
 | Phase 6 | +3 | 55 | Production |
 | **Actual (2026-12-13)** | — | **61** | Parts, assemblies, airfoils, curves, analysis, export |
+| **Actual (2026-12-16)** | +6 | **67** | + assembly inspection: summary, tree/search, file audit, bbox overlaps, properties |
 
 ---
 
@@ -2949,12 +2959,13 @@ Last audit: 2026-12-13 against SOLIDWORKS 2023 SP5.0.
 |---------|------|---------|
 | 2.3 | Jan 2026 | Baseline at roadmap authoring — 11 tools |
 | 3.0 | Jan 2026 | 61 tools: sketches, features, curves, airfoil, assembly, analysis, export, review |
-| 3.1.0 | 2026-12-13 | **Current.** Includes airfoil, curve, assembly, analysis and self-review tooling (61 tools). Verified on SOLIDWORKS 2023 SP5.0 (build `31.5.0.0052`): 61 tools exercised, 51 working, 10 blocked by the SW 2023 API. Fixed revolve signature, through-all both-direction cuts, end-condition constants, mass properties, sketch dimensions/rotation, loft, linear pattern, axis creation, in-place save, bounding box, plane-name resolution. Version is now reported from `solidworks_mcp.__version__` in MCP `serverInfo`. |
+| 3.1.0 | 2026-12-13 | Includes airfoil, curve, assembly, analysis and self-review tooling (61 tools). Verified on SOLIDWORKS 2023 SP5.0 (build `31.5.0.0052`): 61 tools exercised, 51 working, 10 blocked by the SW 2023 API. Fixed revolve signature, through-all both-direction cuts, end-condition constants, mass properties, sketch dimensions/rotation, loft, linear pattern, axis creation, in-place save, bounding box, plane-name resolution. Version is now reported from `solidworks_mcp.__version__` in MCP `serverInfo`. |
+| 3.2.0 | 2026-12-16 | **Current.** Assembly inspection tools: `get_assembly_summary`, `get_component_tree`, `find_components`, `get_assembly_files`, `find_bbox_overlaps`, `get_document_properties`; `list_mates` now walks `MateGroup` sub-features and returns real mates (optional component entities). Verified on a live 1,842-component assembly (SOLIDWORKS 2023 SP5.0). 67 tools total. |
 
 ---
 
 **END OF ROADMAP**
 
 *Last Updated: January 2026 — authoring baseline*  
-*Status audit: 2026-12-13 — 61 tools, verified on SOLIDWORKS 2023 SP5.0*  
-*Author: Samsaam Ali Baig*
+*Status audit: 2026-12-16 — 67 tools, verified on SOLIDWORKS 2023 SP5.0*  
+*Author: Nikolay Noskov*

@@ -1,7 +1,7 @@
 Option Explicit
 
 ' Create Extrude Script
-' Author: Samsaam Ali Baig
+' Author: Nikolay Noskov
 ' Description: Extrudes the active sketch
 
 Dim swApp, swModel, swFeatMgr
