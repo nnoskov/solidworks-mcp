@@ -22,6 +22,7 @@ v3.2.0:
 - NEW: assembly inspection tools (summary, component tree/search, file audit,
   bbox overlap screening, custom properties)
 - FIXED: list_mates now walks MateGroup sub-features and returns real mates
+- NEW: export_document appearance options (export_appearances, step_ap)
 """
 
 import io
@@ -800,13 +801,24 @@ async def list_tools() -> list[Tool]:
 
         Tool(
             name="export_document",
-            description="Export the active document to STEP, STL, IGES, or Parasolid. Returns SolidWorks error/warning codes for diagnostics. STL quality is configurable for 3D printing.",
+            description="Export the active document to STEP, STL, IGES, or Parasolid. For STEP, step_ap and export_appearances control the protocol and whether colors/materials are retained (AP214 + appearances preserves the model's appearance; STEP does not store raster texture maps). Returns SolidWorks error/warning codes for diagnostics. STL quality is configurable for 3D printing.",
             inputSchema={
                 "type": "object",
                 "properties": {
                     "output_path": {"type": "string", "description": "Absolute output file path (e.g. C:/output/part.step)"},
                     "export_format": {"type": "string", "default": "step", "description": "Export format: step, stl, iges, parasolid"},
-                    "stl_quality": {"type": "string", "default": "fine", "description": "STL quality: fine or coarse (STL only)"}
+                    "stl_quality": {"type": "string", "default": "fine", "description": "STL quality: fine or coarse (STL only)"},
+                    "export_appearances": {
+                        "type": "boolean",
+                        "default": True,
+                        "description": "STEP only: include appearances (colors/materials) using SolidWorks 'Export appearances'. Default true. Pass false to omit appearances. Raster texture maps are not supported by STEP."
+                    },
+                    "step_ap": {
+                        "type": "string",
+                        "enum": ["203", "214"],
+                        "default": "214",
+                        "description": "STEP only: application protocol. AP214 (default) is required to retain colors/appearances; AP203 is geometry-only."
+                    }
                 },
                 "required": ["output_path"]
             }
@@ -1450,7 +1462,9 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
             result = sw_automation.export_document(
                 arguments.get("output_path", ""),
                 arguments.get("export_format", "step"),
-                arguments.get("stl_quality", "fine"))
+                arguments.get("stl_quality", "fine"),
+                arguments.get("export_appearances", True),
+                arguments.get("step_ap", "214"))
 
         elif name == "run_review":
             result = sw_automation.run_review(

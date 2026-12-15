@@ -195,6 +195,9 @@ The v2.3 plan did not cover these, but they are implemented and verified:
 - Assembly inspection (v3.2.0): `get_assembly_summary`, `get_component_tree`,
   `find_components`, `get_assembly_files`, `find_bbox_overlaps`,
   `get_document_properties`
+- Export options (v3.2.0): `export_document` now accepts `export_appearances`
+  (default true) and `step_ap` (`"203"`/`"214"`, default `"214"`); preferences
+  are restored after the export.
 
 ### Known limitations on SW 2023 SP5
 
@@ -2960,7 +2963,7 @@ Last audit: 2026-12-13 against SOLIDWORKS 2023 SP5.0.
 | 2.3 | Jan 2026 | Baseline at roadmap authoring — 11 tools |
 | 3.0 | Jan 2026 | 61 tools: sketches, features, curves, airfoil, assembly, analysis, export, review |
 | 3.1.0 | 2026-12-13 | Includes airfoil, curve, assembly, analysis and self-review tooling (61 tools). Verified on SOLIDWORKS 2023 SP5.0 (build `31.5.0.0052`): 61 tools exercised, 51 working, 10 blocked by the SW 2023 API. Fixed revolve signature, through-all both-direction cuts, end-condition constants, mass properties, sketch dimensions/rotation, loft, linear pattern, axis creation, in-place save, bounding box, plane-name resolution. Version is now reported from `solidworks_mcp.__version__` in MCP `serverInfo`. |
-| 3.2.0 | 2026-12-16 | **Current.** Assembly inspection tools: `get_assembly_summary`, `get_component_tree`, `find_components`, `get_assembly_files`, `find_bbox_overlaps`, `get_document_properties`; `list_mates` now walks `MateGroup` sub-features and returns real mates (optional component entities). Verified on a live 1,842-component assembly (SOLIDWORKS 2023 SP5.0). 67 tools total. |
+| 3.2.0 | 2026-12-16 | **Current.** Assembly inspection tools: `get_assembly_summary`, `get_component_tree`, `find_components`, `get_assembly_files`, `find_bbox_overlaps`, `get_document_properties`; `list_mates` now walks `MateGroup` sub-features and returns real mates (optional component entities). `export_document` now accepts `export_appearances` (default true) and `step_ap` (`"203"`/`"214"`, default `"214"`) for appearance-preserving STEP export and restores SolidWorks preferences afterwards. Verified on a live 1,842-component assembly (SOLIDWORKS 2023 SP5.0). 67 tools total. |
 
 ---
 

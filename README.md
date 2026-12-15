@@ -106,12 +106,26 @@ Read-only helpers for large assemblies. They inspect the **active document** and
 
 `list_mates` now walks the sub-features of `MateGroup`, so it returns the real mate count and types (not just the mate group). Pass `include_entities=true` to also see the referenced component(s) of each mate.
 
+### 🎨 Appearance-preserving STEP export (v3.2.0)
+
+`export_document` exposes the STEP settings as parameters instead of requiring a manual system-option change:
+
+| Parameter | Default | Meaning |
+|-----------|---------|---------|
+| `export_appearances` | `true` | STEP only. Toggles SolidWorks **Export appearances** (colors/materials) for this export. `false` exports without appearances. The previous preference value is restored afterwards. |
+| `step_ap` | `"214"` | STEP only. `"203"` or `"214"`. AP214 is required to keep color/appearance data; AP203 is geometry-only. |
+
+Both values are applied only for the duration of the export and restored afterwards. Example: `export_document(output_path="C:/out/model.step", export_appearances=true, step_ap="214")`.
+
+> STEP stores appearances/colors and materials, but not raster texture maps (`TEXTURE`/`IMAGE` entities are not written by SolidWorks). For bitmap textures use a format such as glTF/3MF/OBJ with a texture-capable exporter.
+
 Example prompts:
 
 - «Сделай сводку по активной сборке: количество компонентов, подавленные, габарит, сопряжения.»
 - «Найди все вхождения `SBI45` и покажи их состояние и габариты.»
 - «Проверь, с чем пересекается `JK50` по габаритным боксам.»
 - «Покажи неиспользуемые файлы в папке модели.»
+- «Экспортируй активную сборку в STEP AP214 с сохранением внешнего вида (цветов).»
 
 ---
 

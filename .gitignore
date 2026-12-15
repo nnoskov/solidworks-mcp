@@ -25,6 +25,9 @@ config.local.json
 # Backup directories
 solidworks_mcp/backup_*/
 
+# Local scratch / ad-hoc test exports
+_tmp/
+
 # Project-specific files (BWB aircraft project, not MCP server)
 airfoils/
 screenshots/
